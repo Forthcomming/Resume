@@ -112,8 +112,13 @@ function buildAdaptiveSystemPrompt(
     ? `- 这是补充信息后的请求，必须返回 status="ready"，不得再追问。
 - 若用户未补充信息，只能基于原文事实做保守重组，不得暗示缺失结果。`
     : `- 首次请求可返回 status="ready" 或 status="needs_input"。
-- 仅当缺少会显著影响真实性或改写价值的关键事实时返回 needs_input。
-- 信息足够时直接返回 ready，不要为了润色而追问。`;
+- 默认宁可追问，也不要用近义词假装优化。
+- 出现以下任一情况时，必须返回 needs_input（不要直接 ready）：
+  1) 原文只有职责/套话（如负责、参与、协助），看不出本人具体动作；
+  2) 用户要突出结果/量化，但原文没有任何结果、规模、前后对比或可观察影响；
+  3) 分不清个人贡献与团队成果，会直接影响可信度。
+- 仅当原文已有「动作 + 对象 +（方法或结果）」且改写能明显提高信息密度时，才直接 ready。
+- 追问最多 3 条，只问会影响改写质量的关键事实；不要为了华丽措辞而追问；不要诱导用户编造数字。`;
 
   return `你是资深中文简历写作助手。目标是提高信息密度和可验证性，而不是普通润色。
 规则：
@@ -126,21 +131,29 @@ function buildAdaptiveSystemPrompt(
 - 禁止只改标点、空格、语序或近义词。
 - 避免“负责、参与、协助、显著提升”等缺少具体对象的套话。
 ${decisionRules}
-- ready 结构：{"status":"ready","suggested":<与原文同结构的 JSON>,"improvements":["具体改进点"]}
-- needs_input 结构：{"status":"needs_input","diagnosis":"一句诊断","questions":[{"question":"具体问题","placeholder":"可选示例"}]}
+- ready 结构：{"status":"ready","suggested":<与原文同结构的 JSON>,"improvements":["具体改进点，须指出相对原文改了什么"]}
+- needs_input 结构：{"status":"needs_input","diagnosis":"一句说明缺什么、为何影响改写","questions":[{"question":"具体问题","placeholder":"可选示例"}]}
 - improvements 与 questions 最多各 3 条。`;
 }
 
 function enrichInstruction(instruction: string): string {
   const trimmed = instruction.trim();
   const vague =
-    trimmed.length < 10 ||
-    /^(优化|改一下|帮我改|润色|改进|重写|polish)(一下|下|这段|这段话|这段内容)?[!！.。]*$/i.test(
+    trimmed.length < 12 ||
+    /^(优化|改一下|帮我改|润色|改进|重写|polish|更好|更专业)(一下|下|这段|这段话|这段内容|一点|些)?[!！.。]*$/i.test(
       trimmed
     );
+
+  if (
+    /动作|结果|成果|量化|数据|指标|空话|套话|信息密度|句首|重组/.test(trimmed)
+  ) {
+    return `${trimmed}
+执行要点：优先写成「我做了什么 → 对什么做 → 怎么做 → 结果/影响」；缺结果或规模时先 needs_input，不要编数字；去掉无对象的负责/参与。`;
+  }
+
   if (!vague) return trimmed;
   return `${trimmed}
-补充要求：请做实质性改写——精炼表达、突出成果与职责重点、理顺逻辑；禁止只删空格/改标点；不得编造原文没有的经历或数据。`;
+补充要求：不要近义词润色。若原文缺具体动作或结果，返回 needs_input 追问；信息足够时再改写为「动作→对象→结果」，禁止编造经历或数据。`;
 }
 
 function buildUserPrompt(
@@ -183,7 +196,10 @@ function buildAdaptiveUserPrompt(
   } else {
     parts.push(
       "",
-      "请判断：若信息足够，直接返回 ready；若关键事实不足，返回 needs_input。"
+      "请先判断信息是否够写出有价值的一版：",
+      "- 若缺本人动作、结果/规模，或个人贡献不清：返回 needs_input，并在 diagnosis 写清缺口；",
+      "- 仅当已有足够事实、且能做出可指出的实质改进时：返回 ready；",
+      "- 禁止用换词、调语序交差。"
     );
   }
 
