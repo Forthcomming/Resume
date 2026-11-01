@@ -46,8 +46,21 @@ export function getEditorSectionsInOrder(
   return ordered;
 }
 
+/** Short UI labels; longer `instruction` is what the model receives. */
 export const AI_QUICK_PROMPTS = [
-  "改成：我做了什么 → 对什么 → 结果是什么；缺结果就先问我",
-  "删掉负责/参与等套话，点名具体对象和动作",
-  "只重组已有事实，把结果放到句首，不要编数据",
-];
+  {
+    label: "突出动作与结果",
+    instruction:
+      "改成：我做了什么 → 对什么 → 结果是什么；缺结果或规模时先 needs_input 追问，不要编数字",
+  },
+  {
+    label: "去掉套话",
+    instruction:
+      "删掉负责/参与/协助等无对象套话，点名具体对象和本人动作；信息不够就先追问",
+  },
+  {
+    label: "结果前置",
+    instruction:
+      "只重组已有事实，把结果/影响放到句首，提高信息密度；不要编造数据或经历",
+  },
+] as const;
