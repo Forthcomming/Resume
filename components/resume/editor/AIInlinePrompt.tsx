@@ -85,13 +85,13 @@ export function AIInlinePrompt({
       <div className="mt-2 flex flex-wrap gap-1.5">
         {AI_QUICK_PROMPTS.map((prompt) => (
           <button
-            key={prompt}
+            key={prompt.label}
             type="button"
-            onClick={() => submit(prompt)}
+            onClick={() => submit(prompt.instruction)}
             disabled={loading}
             className="rounded-full border border-ink-soft/10 bg-white px-2.5 py-1 text-[11px] text-ink-soft transition-colors hover:border-ink-soft/25 hover:text-ink disabled:opacity-50"
           >
-            {prompt}
+            {prompt.label}
           </button>
         ))}
       </div>
