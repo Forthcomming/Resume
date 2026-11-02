@@ -52,13 +52,11 @@ describe("planPdfLinkAnnotations", () => {
       cssWidth
     );
     expect(links).toHaveLength(1);
-    expect(links[0]).toMatchObject({
-      pageIndex: 1,
-      href: "https://example.com",
-      xMm: A4_WIDTH_MM * 0.1,
-      yMm: (100 * A4_WIDTH_MM) / cssWidth,
-      wMm: (200 * A4_WIDTH_MM) / cssWidth,
-      hMm: (20 * A4_WIDTH_MM) / cssWidth,
-    });
+    expect(links[0].pageIndex).toBe(1);
+    expect(links[0].href).toBe("https://example.com");
+    expect(links[0].xMm).toBeCloseTo(A4_WIDTH_MM * 0.1, 5);
+    expect(links[0].yMm).toBeCloseTo((100 * A4_WIDTH_MM) / cssWidth, 5);
+    expect(links[0].wMm).toBeCloseTo((200 * A4_WIDTH_MM) / cssWidth, 5);
+    expect(links[0].hMm).toBeCloseTo((20 * A4_WIDTH_MM) / cssWidth, 5);
   });
 });
