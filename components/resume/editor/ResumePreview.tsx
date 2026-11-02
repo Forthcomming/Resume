@@ -67,6 +67,26 @@ function labeledLine(
     .join(separator);
 }
 
+function toHttpHref(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
+function MetaLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={toHttpHref(href)}
+      target="_blank"
+      rel="noreferrer"
+      className="text-[#555] underline underline-offset-2 hover:text-[#111]"
+    >
+      <InlineBoldText text={children} />
+    </a>
+  );
+}
+
 function BasicInfoPreviewLines({
   basic_info,
   title,
@@ -83,12 +103,49 @@ function BasicInfoPreviewLines({
     { label: "期望职位", value: basic_info.desired_position },
   ]);
 
-  const socialLine = labeledLine([
-    { label: "个人网站", value: basic_info.website },
-    { label: "微信", value: basic_info.wechat },
-    { label: "LinkedIn", value: basic_info.linkedin },
-    { label: "GitHub", value: basic_info.github },
-  ]);
+  const socialItems = [
+    basic_info.website.trim()
+      ? {
+          key: "website",
+          node: (
+            <>
+              个人网站：
+              <MetaLink href={basic_info.website}>{basic_info.website.trim()}</MetaLink>
+            </>
+          ),
+        }
+      : null,
+    basic_info.wechat.trim()
+      ? {
+          key: "wechat",
+          node: <>微信：<InlineBoldText text={basic_info.wechat.trim()} /></>,
+        }
+      : null,
+    basic_info.linkedin.trim()
+      ? {
+          key: "linkedin",
+          node: (
+            <>
+              LinkedIn：
+              <MetaLink href={basic_info.linkedin}>
+                {basic_info.linkedin.trim()}
+              </MetaLink>
+            </>
+          ),
+        }
+      : null,
+    basic_info.github.trim()
+      ? {
+          key: "github",
+          node: (
+            <>
+              GitHub：
+              <MetaLink href={basic_info.github}>{basic_info.github.trim()}</MetaLink>
+            </>
+          ),
+        }
+      : null,
+  ].filter(Boolean) as { key: string; node: ReactNode }[];
 
   const otherLine = labeledLine([
     { label: "年龄", value: basic_info.birthday },
@@ -102,8 +159,11 @@ function BasicInfoPreviewLines({
     { label: "体重", value: basic_info.weight },
   ]);
 
-  const detailLines = [jobLine, socialLine, otherLine].filter(Boolean);
-  const hasHeaderInfo = contactLine || detailLines.length > 0;
+  const textLines = [jobLine, otherLine].filter(Boolean);
+  const hasHeaderInfo =
+    contactLine || socialItems.length > 0 || textLines.length > 0;
+  const metaClassName =
+    "mt-[calc(var(--resume-header-gap)*0.75)] text-center text-[length:var(--resume-meta-size)] leading-[var(--resume-leading)] text-[#555]";
 
   return (
     <>
@@ -116,14 +176,26 @@ function BasicInfoPreviewLines({
           {title}
         </p>
       ) : null}
-      {detailLines.map((line) => (
-        <p
-          key={line}
-          className="mt-[calc(var(--resume-header-gap)*0.75)] text-center text-[length:var(--resume-meta-size)] leading-[var(--resume-leading)] text-[#555]"
-        >
-          <InlineBoldText text={line} />
+      {jobLine ? (
+        <p className={metaClassName}>
+          <InlineBoldText text={jobLine} />
         </p>
-      ))}
+      ) : null}
+      {socialItems.length > 0 ? (
+        <p className={metaClassName}>
+          {socialItems.map((item, index) => (
+            <span key={item.key}>
+              {index > 0 ? "　|　" : null}
+              {item.node}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {otherLine ? (
+        <p className={metaClassName}>
+          <InlineBoldText text={otherLine} />
+        </p>
+      ) : null}
     </>
   );
 }
