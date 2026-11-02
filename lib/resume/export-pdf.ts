@@ -7,6 +7,79 @@ export type PdfPageSlice = {
   endPx: number;
 };
 
+export type PdfAnchorBox = {
+  href: string;
+  leftPx: number;
+  topPx: number;
+  widthPx: number;
+  heightPx: number;
+};
+
+export type PdfLinkAnnotation = {
+  pageIndex: number;
+  href: string;
+  xMm: number;
+  yMm: number;
+  wMm: number;
+  hMm: number;
+};
+
+/** Collect absolute http(s) anchors relative to the resume root. */
+export function collectPdfAnchorBoxes(root: HTMLElement): PdfAnchorBox[] {
+  const rootRect = root.getBoundingClientRect();
+  const boxes: PdfAnchorBox[] = [];
+  root.querySelectorAll("a[href]").forEach((node) => {
+    const anchor = node as HTMLAnchorElement;
+    const href = (anchor.getAttribute("href") || "").trim();
+    if (!/^https?:\/\//i.test(href)) return;
+    const rect = anchor.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    boxes.push({
+      href,
+      leftPx: rect.left - rootRect.left,
+      topPx: rect.top - rootRect.top,
+      widthPx: rect.width,
+      heightPx: rect.height,
+    });
+  });
+  return boxes;
+}
+
+/**
+ * Map CSS-pixel anchor boxes onto PDF pages (mm), using the same width scale
+ * as addImage(A4_WIDTH_MM).
+ */
+export function planPdfLinkAnnotations(
+  anchors: PdfAnchorBox[],
+  slices: PdfPageSlice[],
+  cssWidthPx: number
+): PdfLinkAnnotation[] {
+  if (!Number.isFinite(cssWidthPx) || cssWidthPx <= 0 || slices.length === 0) {
+    return [];
+  }
+  const pxToMm = A4_WIDTH_MM / cssWidthPx;
+  const links: PdfLinkAnnotation[] = [];
+
+  for (const anchor of anchors) {
+    const top = anchor.topPx;
+    const bottom = anchor.topPx + anchor.heightPx;
+    slices.forEach((slice, pageIndex) => {
+      const overlapTop = Math.max(top, slice.startPx);
+      const overlapBottom = Math.min(bottom, slice.endPx);
+      if (overlapBottom - overlapTop < 1) return;
+      links.push({
+        pageIndex,
+        href: anchor.href,
+        xMm: Math.max(0, anchor.leftPx * pxToMm),
+        yMm: Math.max(0, (overlapTop - slice.startPx) * pxToMm),
+        wMm: Math.max(1, anchor.widthPx * pxToMm),
+        hMm: Math.max(1, (overlapBottom - overlapTop) * pxToMm),
+      });
+    });
+  }
+  return links;
+}
+
 /** Collect CSS-pixel Y offsets (relative to root top) that are safe to cut after. */
 export function collectSafeBreakOffsets(root: HTMLElement): number[] {
   const rootRect = root.getBoundingClientRect();
@@ -149,6 +222,11 @@ export async function downloadResumePdf(options: {
     pageHeightCssPx,
     safeBreaks
   );
+  const linkAnnotations = planPdfLinkAnnotations(
+    collectPdfAnchorBoxes(element),
+    slices,
+    cssWidth
+  );
 
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -171,6 +249,11 @@ export async function downloadResumePdf(options: {
     );
     if (index > 0) pdf.addPage();
     pdf.addImage(imgData, "PNG", 0, 0, A4_WIDTH_MM, drawHeight);
+    linkAnnotations
+      .filter((link) => link.pageIndex === index)
+      .forEach((link) => {
+        pdf.link(link.xMm, link.yMm, link.wMm, link.hMm, { url: link.href });
+      });
   });
 
   const safeName = filename.replace(/[\\/:*?"<>|]+/g, "_").trim() || "resume";
