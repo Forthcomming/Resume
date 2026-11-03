@@ -340,12 +340,16 @@ export function projectStoreFromLibraryAndAssembly(
   const sections = {} as SectionSubVersionsStore["sections"];
 
   for (const id of SECTION_IDS) {
-    const versions = jsonClone(library.sections[id]?.versions ?? []);
     const requested = assembly.sections[id]?.activeVersionId ?? "";
-    const activeVersionId =
-      requested && versions.some((v) => v.id === requested)
-        ? requested
-        : (versions[0]?.id ?? "");
+    // Blank assembly pointer → empty section (do not pull shared-library versions).
+    if (!requested) {
+      sections[id] = { activeVersionId: "", versions: [] };
+      continue;
+    }
+    const versions = jsonClone(library.sections[id]?.versions ?? []);
+    const activeVersionId = versions.some((v) => v.id === requested)
+      ? requested
+      : (versions[0]?.id ?? "");
     sections[id] = { activeVersionId, versions };
   }
 

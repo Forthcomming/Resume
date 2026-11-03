@@ -161,6 +161,57 @@ describe("splitStoreToLibraryAndAssembly / projectStoreFromLibraryAndAssembly", 
     expect(projected.entrySections.work.entries[selectedId]).toBeTruthy();
     expect(projected.entrySections.work.entries[unselectedId]).toBeUndefined();
   });
+
+  it("empty assembly keeps flat sections blank even when library has versions", () => {
+    const content = emptyResumeContent();
+    content.summary.text = "库里已有简介";
+    content.work.entries = [
+      {
+        ...emptyWorkEntry(),
+        company: "网易",
+        title: "交互设计实习",
+        startDate: "2024-01",
+        endDate: "2024-06",
+      },
+    ];
+    const seeded = initSectionSubVersionsStore(content);
+    const { library } = splitStoreToLibraryAndAssembly(seeded);
+    expect(library.sections.summary.versions.length).toBeGreaterThan(0);
+    expect(Object.keys(library.entrySections.work.entries).length).toBeGreaterThan(
+      0
+    );
+
+    const assembly = emptyResumeAssemblyConfig();
+    const projected = projectStoreFromLibraryAndAssembly(library, assembly);
+
+    for (const id of SECTION_IDS) {
+      expect(projected.sections[id].versions).toEqual([]);
+      expect(projected.sections[id].activeVersionId).toBe("");
+    }
+    expect(projected.entrySections.work.order).toEqual([]);
+    expect(projected.entrySections.project.order).toEqual([]);
+    expect(composeContentFromLibraryAndAssembly(library, assembly)).toEqual(
+      emptyResumeContent()
+    );
+  });
+
+  it("non-empty active still projects library versions and selected active", () => {
+    const content = emptyResumeContent();
+    content.summary.text = "选中简介";
+    const store = initSectionSubVersionsStore(content);
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const summaryId = assembly.sections.summary.activeVersionId;
+    expect(summaryId).toBeTruthy();
+
+    const projected = projectStoreFromLibraryAndAssembly(library, assembly);
+    expect(projected.sections.summary.versions).toHaveLength(
+      library.sections.summary.versions.length
+    );
+    expect(projected.sections.summary.activeVersionId).toBe(summaryId);
+    expect(
+      projected.sections.summary.versions.map((v) => v.id)
+    ).toEqual(library.sections.summary.versions.map((v) => v.id));
+  });
 });
 
 describe("composeContentFromLibraryAndAssembly", () => {
