@@ -9,6 +9,7 @@ import { SectionVersionModal } from "./SectionVersionModal";
 import { SectionVersionPicker } from "./SectionVersionPicker";
 import { EditableSectionTitle } from "./EditableSectionTitle";
 import type { DateDisplayFormat } from "@/lib/resume/date-display";
+import { deleteLocalSharedEntryVersion } from "@/lib/resume/shared-library-storage";
 import {
   addEntryModule,
   addEntryVersion,
@@ -29,6 +30,27 @@ import {
   type WorkEntryVariant,
 } from "@/lib/resume/versions";
 import type { EditTarget } from "@/types/ai-edit";
+
+function deleteEntryVersionGuarded(
+  store: SectionSubVersionsStore,
+  sectionId: EntrySectionId,
+  entryId: string,
+  versionId: string
+): SectionSubVersionsStore {
+  const entry = store.entrySections[sectionId].entries[entryId];
+  if (!entry) return store;
+  if (entry.activeVersionId === versionId) {
+    window.alert("请先切换启用版本再删除");
+    return store;
+  }
+  try {
+    deleteLocalSharedEntryVersion(sectionId, entryId, versionId, store);
+  } catch (err) {
+    window.alert(err instanceof Error ? err.message : "无法删除该版本");
+    return store;
+  }
+  return deleteEntryVersion(store, sectionId, entryId, versionId);
+}
 
 export function ModularExperienceSection({
   sectionId,
@@ -133,7 +155,7 @@ export function ModularExperienceSection({
                 <ProjectFields facts={entry.facts as ProjectEntryFacts} variant={active.content as ProjectEntryVariant} onFacts={(facts) => updateStore((value) => updateEntryFacts(value, "project", entryId, facts))} onVariant={(variant) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, variant))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} bulletAIOpen={bulletAIOpen && "entryId" in bulletAIOpen && bulletAIOpen.entryId === entryId ? bulletAIOpen : null} onToggleBulletAI={(bulletIndex) => onToggleBulletAI({ scope: "bullet", sectionId: "project", entryId, entryVersionId: active.id, bulletIndex })} summaryAIOpen={summaryAIOpen?.entryId === entryId} onToggleSummaryAI={() => onToggleSummaryAI({ scope: "summary", sectionId: "project", entryId, entryVersionId: active.id })} />
               ) : null}
 
-              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => updateStore((value) => setActiveEntryVersion(value, sectionId, entryId, versionId))} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => updateStore((value) => deleteEntryVersion(value, sectionId, entryId, versionId))} onClose={() => setManageId(null)} />
+              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => updateStore((value) => setActiveEntryVersion(value, sectionId, entryId, versionId))} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => updateStore((value) => deleteEntryVersionGuarded(value, sectionId, entryId, versionId))} onClose={() => setManageId(null)} />
             </div>
           );
         })}

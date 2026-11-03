@@ -95,15 +95,15 @@ docs/                      # PRD、设计系统、本架构
 
 （`types/resume.ts` 里若仍有 `awards` / `custom`，属 PRD 残留，编辑器未实现。）
 
-### 5.3 板块与经历版本
+### 5.3 板块与经历版本（双层模型）
 
-`SectionSubVersionsStore` v2（见 `lib/resume/versions.ts`）：
+账号级**素材柜**（`SharedSectionLibrary`）存各板块/经历的文案子版本；每份简历只持久化**组装配置**（`ResumeAssemblyConfig`：`activeVersionId`、经历 `enabled`/`order`、`sectionOrder` 等）。编辑器仍操作投影视图 `SectionSubVersionsStore`（`lib/resume/versions.ts`），保存时拆分写入 library + assembly。详见 `docs/superpowers/specs/2026-11-03-shared-section-versions-design.md`。
 
-- 工作、项目：稳定经历 ID、启用状态、顺序以及每段经历独立的表达版本
-- 工作共享公司/地点/时间，版本控制职位与 Bullet；项目共享名称/时间/链接，版本控制角色、技术标签与 Bullet
-- 其他板块：`activeVersionId` + `versions[]`
-- 另含 `sectionOrder`、`sectionTitles`、日期格式等编辑偏好（预览为固定校招版式，无密度三档）
-- `content` 为已启用经历和当前版本合成的平面快照；v1 板块版本与旧整份 snapshot 仅迁移用
+- 工作、项目：稳定经历 ID；facts 共享，表达版本在素材柜；每份简历各自记住启用版本与经历开关
+- 其他板块：素材柜 `versions[]`，简历侧只存 `activeVersionId`
+- 新建简历空白 assembly，不自动挂入素材柜已有内容；JD 定制改写落成新子版本且只在该副本启用
+- 删除素材柜版本：若任一简历仍启用该 id 则阻止，须先切换启用
+- `content` 为合成平面快照；云端 library 在 `section_libraries`，assembly 在 `resumes.version_store`；旧整包 store 仅迁移用
 
 ## 6. API
 

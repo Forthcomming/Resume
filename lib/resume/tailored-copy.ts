@@ -47,7 +47,7 @@ export function buildTailoredWorkspace(input: {
     selectedIds.has(action.id)
   );
 
-  const versionName = `${input.plan.jobTitle.trim() || "岗位定制"}版`;
+  const versionName = `JD 适配 · ${input.plan.jobTitle.trim() || "岗位"}`;
   const versionStore = applyTailoringActions(
     input.sourceStore,
     selectedActions,

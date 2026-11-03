@@ -5,6 +5,8 @@ import {
   parseResumeAssemblyConfig,
   parseSharedSectionLibrary,
   projectStoreFromLibraryAndAssembly,
+  removeEntryVersionFromLibrary,
+  removeSectionVersionFromLibrary,
   splitStoreToLibraryAndAssembly,
   type ResumeAssemblyConfig,
   type SharedSectionLibrary,
@@ -12,8 +14,29 @@ import {
 import {
   readSectionSubVersionsStore,
   sectionSubVersionsKey,
+  type EntrySectionId,
+  type SectionId,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
+
+/** Avoid importing local-storage (circular: it persists via this module). */
+function readLocalResumeIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem("resume-index");
+    if (!raw) return [];
+    const data = JSON.parse(raw) as unknown;
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter(
+        (e): e is { id: string } =>
+          !!e && typeof (e as { id?: unknown }).id === "string"
+      )
+      .map((e) => e.id);
+  } catch {
+    return [];
+  }
+}
 
 export const SHARED_LIBRARY_LOCAL_KEY = "resume-shared-library:v1";
 export const SHARED_LIBRARY_MIGRATED_KEY = "resume-shared-library-migrated:v1";
@@ -128,4 +151,55 @@ export function readProjectedLocalStore(
     );
   }
   return readSectionSubVersionsStore(resumeId);
+}
+
+/** Assemblies for delete guards: current store + every local resume assembly. */
+function assembliesForDeleteGuard(
+  currentStore: SectionSubVersionsStore
+): ResumeAssemblyConfig[] {
+  const { assembly } = splitStoreToLibraryAndAssembly(currentStore);
+  const fromDisk: ResumeAssemblyConfig[] = [];
+  for (const id of readLocalResumeIds()) {
+    const a = readResumeAssemblyConfig(id);
+    if (a) fromDisk.push(a);
+  }
+  return [assembly, ...fromDisk];
+}
+
+/**
+ * Remove a section version from the local shared library.
+ * Throws if any assembly still enables it — UI must switch active first.
+ */
+export function deleteLocalSharedSectionVersion(
+  sectionId: SectionId,
+  versionId: string,
+  currentStore: SectionSubVersionsStore
+): void {
+  const next = removeSectionVersionFromLibrary(
+    readLocalSharedLibrary(),
+    sectionId,
+    versionId,
+    assembliesForDeleteGuard(currentStore)
+  );
+  writeLocalSharedLibrary(next);
+}
+
+/**
+ * Remove an entry version from the local shared library.
+ * Throws if any assembly still enables it — UI must switch active first.
+ */
+export function deleteLocalSharedEntryVersion(
+  sectionId: EntrySectionId,
+  entryId: string,
+  versionId: string,
+  currentStore: SectionSubVersionsStore
+): void {
+  const next = removeEntryVersionFromLibrary(
+    readLocalSharedLibrary(),
+    sectionId,
+    entryId,
+    versionId,
+    assembliesForDeleteGuard(currentStore)
+  );
+  writeLocalSharedLibrary(next);
 }

@@ -27,9 +27,20 @@ describe("resume tailoring v2", () => {
       { id: "a2", type: "rewrite_entry_bullet", sectionId: "work", entryId, versionId: dataVersionId, bulletIndex: 0, original: "搭建用户行为漏斗", suggested: "搭建用户行为漏斗并定位转化瓶颈", reason: "强化结果", requirementIds: ["r1"] },
     ];
     const before = JSON.parse(JSON.stringify(store));
-    const result = applyTailoringActions(store, actions, "数据产品经理版");
+    const sourceContent = store.entrySections.work.entries[entryId].versions.find(
+      (v) => v.id === dataVersionId
+    )!.content;
+    const result = applyTailoringActions(store, actions, "JD 适配 · 数据产品经理");
     expect(store).toEqual(before);
     expect(result.entrySections.work.entries[entryId].versions).toHaveLength(3);
+    expect(
+      result.entrySections.work.entries[entryId].versions.find(
+        (v) => v.id === dataVersionId
+      )!.content
+    ).toEqual(sourceContent);
+    expect(
+      result.entrySections.work.entries[entryId].versions.at(-1)!.name
+    ).toBe("JD 适配 · 数据产品经理");
     expect(composeFromSectionSubVersions(result).work.entries[0].bullets[0]).toContain("转化瓶颈");
   });
 

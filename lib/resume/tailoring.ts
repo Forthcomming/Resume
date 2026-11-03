@@ -6,9 +6,6 @@ import {
   setActiveEntryVersion,
   setActiveSectionVersion,
   setEntryEnabled,
-  updateActiveEntryVersionContent,
-  updateActiveSectionContent,
-  type EntrySectionId,
   type ProjectEntryVariant,
   type SectionSubVersionsStore,
   type WorkEntryVariant,
@@ -77,9 +74,11 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
       if (next.bullets[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
       next.bullets[action.bulletIndex] = action.suggested.trim();
     }
-    result = setActiveEntryVersion(result, first.sectionId, first.entryId, first.versionId);
-    result = addEntryVersion(result, first.sectionId, first.entryId, versionName, { content: next, createdBy: "ai" });
-    result = updateActiveEntryVersionContent(result, first.sectionId, first.entryId, next);
+    // Add a NEW shared-library version; never mutate source version.content.
+    result = addEntryVersion(result, first.sectionId, first.entryId, versionName, {
+      content: next,
+      createdBy: "ai",
+    });
   }
   if (education.length) {
     const bucket = result.sections.education;
@@ -90,8 +89,12 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
       if (content.entries[action.entryIndex]?.notes[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
       content.entries[action.entryIndex].notes[action.bulletIndex] = action.suggested.trim();
     }
-    result = addSectionSubVersion(result, "education", versionName, { content, createdBy: "ai", activate: true });
-    result = updateActiveSectionContent(result, "education", content);
+    // New education version only; leave the shared source version untouched.
+    result = addSectionSubVersion(result, "education", versionName, {
+      content,
+      createdBy: "ai",
+      activate: true,
+    });
   }
   return result;
 }

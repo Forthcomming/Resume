@@ -150,6 +150,13 @@ describe("section version operations", () => {
     expect(deleteSectionSubVersion(initial, "work", onlyId)).toBe(initial);
   });
 
+  it("refuses to delete the active section version until switched", () => {
+    const initial = initSectionSubVersionsStore(content);
+    const added = addSectionSubVersion(initial, "summary", "副本");
+    const activeId = getActiveSectionVersionId(added, "summary");
+    expect(deleteSectionSubVersion(added, "summary", activeId)).toBe(added);
+  });
+
   it("round-trips work entry summary through compose", () => {
     const content = emptyResumeContent();
     content.work.entries = [

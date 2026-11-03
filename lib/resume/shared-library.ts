@@ -8,6 +8,7 @@ import {
   composeFromSectionSubVersions,
   isResumeAssemblyConfig,
   parseResumeAssemblyConfig as parseAssemblyConfigRaw,
+  type EntrySectionId,
   type EntryVersion,
   type ProjectEntryFacts,
   type ProjectEntryVariant,
@@ -571,5 +572,75 @@ export function migrateLegacyStoresToLibraryAndAssemblies(
   }
 
   return { library, assemblies };
+}
+
+/** True if any assembly still enables this version id (section or entry). */
+export function isVersionActiveInAssemblies(
+  assemblies: ResumeAssemblyConfig[],
+  versionId: string
+): boolean {
+  if (!versionId) return false;
+  for (const assembly of assemblies) {
+    for (const id of SECTION_IDS) {
+      if (assembly.sections[id]?.activeVersionId === versionId) return true;
+    }
+    for (const entry of Object.values(assembly.entrySections.work.entries)) {
+      if (entry.activeVersionId === versionId) return true;
+    }
+    for (const entry of Object.values(assembly.entrySections.project.entries)) {
+      if (entry.activeVersionId === versionId) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Remove a flat-section version from the shared library.
+ * Throws if any assembly still has it as activeVersionId — switch active first.
+ */
+export function removeSectionVersionFromLibrary(
+  library: SharedSectionLibrary,
+  sectionId: SectionId,
+  versionId: string,
+  assemblies: ResumeAssemblyConfig[]
+): SharedSectionLibrary {
+  if (isVersionActiveInAssemblies(assemblies, versionId)) {
+    throw new Error("该版本仍被简历启用，请先切换启用版本再删除");
+  }
+  const target = parseSharedSectionLibrary(jsonClone(library));
+  const versions = target.sections[sectionId].versions;
+  if (versions.length <= 1) {
+    throw new Error("至少保留一个子版本");
+  }
+  const next = versions.filter((v) => v.id !== versionId);
+  if (next.length === versions.length) return target;
+  target.sections[sectionId] = { versions: next };
+  return target;
+}
+
+/**
+ * Remove an entry version from the shared library.
+ * Throws if any assembly still has it as activeVersionId — switch active first.
+ */
+export function removeEntryVersionFromLibrary(
+  library: SharedSectionLibrary,
+  sectionId: EntrySectionId,
+  entryId: string,
+  versionId: string,
+  assemblies: ResumeAssemblyConfig[]
+): SharedSectionLibrary {
+  if (isVersionActiveInAssemblies(assemblies, versionId)) {
+    throw new Error("该版本仍被简历启用，请先切换启用版本再删除");
+  }
+  const target = parseSharedSectionLibrary(jsonClone(library));
+  const entry = target.entrySections[sectionId].entries[entryId];
+  if (!entry) return target;
+  if (entry.versions.length <= 1) {
+    throw new Error("至少保留一个子版本");
+  }
+  const next = entry.versions.filter((v) => v.id !== versionId);
+  if (next.length === entry.versions.length) return target;
+  entry.versions = next;
+  return target;
 }
 

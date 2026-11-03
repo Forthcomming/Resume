@@ -1070,10 +1070,11 @@ export function deleteEntryVersion(store: SectionSubVersionsStore, sectionId: En
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
   if (!entry || entry.versions.length <= 1) return store;
+  // Must switch active away before delete (shared-library assemblies may also use this id).
+  if (entry.activeVersionId === versionId) return store;
   const versions = entry.versions.filter((version) => version.id !== versionId);
   if (versions.length === entry.versions.length) return store;
-  const activeVersionId = entry.activeVersionId === versionId ? versions[0].id : entry.activeVersionId;
-  return { ...store, entrySections: { ...store.entrySections, [sectionId]: { ...section, entries: { ...section.entries, [entryId]: { ...entry, activeVersionId, versions } } } } } as SectionSubVersionsStore;
+  return { ...store, entrySections: { ...store.entrySections, [sectionId]: { ...section, entries: { ...section.entries, [entryId]: { ...entry, versions } } } } } as SectionSubVersionsStore;
 }
 
 export function getActiveSectionContent<K extends SectionId>(
@@ -1226,7 +1227,7 @@ export function duplicateSectionSubVersion(
   };
 }
 
-/** Remove a sub-version. At least one version must remain per section. */
+/** Remove a sub-version. At least one version must remain; active must be switched first. */
 export function deleteSectionSubVersion(
   store: SectionSubVersionsStore,
   sectionId: SectionId,
@@ -1234,21 +1235,18 @@ export function deleteSectionSubVersion(
 ): SectionSubVersionsStore {
   const bucket = store.sections[sectionId];
   if (bucket.versions.length <= 1) return store;
+  // Must switch active away before delete (shared-library assemblies may also use this id).
+  if (bucket.activeVersionId === versionId) return store;
 
   const nextVersions = bucket.versions.filter((v) => v.id !== versionId);
   if (nextVersions.length === bucket.versions.length) return store;
-
-  const nextActiveId =
-    bucket.activeVersionId === versionId
-      ? nextVersions[0].id
-      : bucket.activeVersionId;
 
   return {
     ...store,
     sections: {
       ...store.sections,
       [sectionId]: {
-        activeVersionId: nextActiveId,
+        activeVersionId: bucket.activeVersionId,
         versions: nextVersions,
       },
     },

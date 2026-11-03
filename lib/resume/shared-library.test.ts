@@ -9,11 +9,14 @@ import {
   migrateLegacyStoresToLibraryAndAssemblies,
   parseSharedSectionLibrary,
   projectStoreFromLibraryAndAssembly,
+  removeEntryVersionFromLibrary,
+  removeSectionVersionFromLibrary,
   splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
 import {
   SECTION_IDS,
   addEntryVersion,
+  addSectionSubVersion,
   composeFromSectionSubVersions,
   initSectionSubVersionsStore,
   type SectionSubVersionsStore,
@@ -361,6 +364,71 @@ describe("migrateLegacyStoresToLibraryAndAssemblies", () => {
     expect(library.sections.summary.versions[0].content).toEqual({
       text: "先到保留",
     });
+  });
+});
+
+describe("removeSectionVersionFromLibrary / removeEntryVersionFromLibrary", () => {
+  it("throws when any assembly still enables the version", () => {
+    const content = emptyResumeContent();
+    content.summary.text = "简介";
+    const store = initSectionSubVersionsStore(content);
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const versionId = assembly.sections.summary.activeVersionId;
+    expect(versionId).toBeTruthy();
+
+    expect(() =>
+      removeSectionVersionFromLibrary(library, "summary", versionId, [assembly])
+    ).toThrow(/仍被简历启用/);
+  });
+
+  it("removes a non-active section version", () => {
+    const content = emptyResumeContent();
+    content.summary.text = "A";
+    let store = initSectionSubVersionsStore(content);
+    store = addSectionSubVersion(store, "summary", "副本", {
+      content: { text: "B" },
+      activate: false,
+    });
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const activeId = assembly.sections.summary.activeVersionId;
+    const otherId = library.sections.summary.versions.find(
+      (v) => v.id !== activeId
+    )!.id;
+
+    const next = removeSectionVersionFromLibrary(
+      library,
+      "summary",
+      otherId,
+      [assembly]
+    );
+    expect(next.sections.summary.versions.map((v) => v.id)).toEqual([
+      activeId,
+    ]);
+  });
+
+  it("throws when an entry version is still active in an assembly", () => {
+    const content = emptyResumeContent();
+    content.work.entries = [
+      {
+        company: "示例",
+        title: "产品",
+        location: "",
+        startDate: "2025-01",
+        endDate: "2025-06",
+        bullets: ["完成需求"],
+      },
+    ];
+    const store = initSectionSubVersionsStore(content);
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const entryId = assembly.entrySections.work.order[0];
+    const versionId =
+      assembly.entrySections.work.entries[entryId].activeVersionId;
+
+    expect(() =>
+      removeEntryVersionFromLibrary(library, "work", entryId, versionId, [
+        assembly,
+      ])
+    ).toThrow(/仍被简历启用/);
   });
 });
 

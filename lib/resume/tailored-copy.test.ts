@@ -21,6 +21,36 @@ describe("buildTailoredWorkspace v2", () => {
     const result = buildTailoredWorkspace({ sourceTitle: "主简历", sourceContent: content, sourceStore: store, expectedFingerprint: fingerprint, plan, selected: { actionIds: ["hide"] }, outputTitle: "定制版" });
     expect(result.content.project.entries).toHaveLength(0); expect(store).toEqual(before);
   });
+  it("names rewrite versions as JD 适配 · job title", () => {
+    const { content, store, fingerprint, plan, } = fixture();
+    const entryId = store.entrySections.project.order[0];
+    const versionId = store.entrySections.project.entries[entryId].activeVersionId;
+    plan.actions.push({
+      id: "rewrite",
+      type: "rewrite_entry_bullet",
+      sectionId: "project",
+      entryId,
+      versionId,
+      bulletIndex: 0,
+      original: "完成简历编辑器",
+      suggested: "完成模块化简历编辑器",
+      reason: "对齐 JD",
+      requirementIds: [],
+    });
+    const result = buildTailoredWorkspace({
+      sourceTitle: "主简历",
+      sourceContent: content,
+      sourceStore: store,
+      expectedFingerprint: fingerprint,
+      plan,
+      selected: { actionIds: ["rewrite"] },
+      outputTitle: "定制版",
+    });
+    const names = result.versionStore.entrySections.project.entries[entryId].versions.map(
+      (v) => v.name
+    );
+    expect(names).toContain("JD 适配 · AI 产品经理");
+  });
   it("rejects stale sources and blank titles", () => {
     const { content, store, fingerprint, plan } = fixture();
     expect(() => buildTailoredWorkspace({ sourceTitle: "改名", sourceContent: content, sourceStore: store, expectedFingerprint: fingerprint, plan, selected: { actionIds: [] }, outputTitle: "定制版" })).toThrow("母版内容已更新");

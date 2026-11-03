@@ -8,6 +8,7 @@ import {
 } from "react";
 import { emptyResumeContent, type ResumeContent } from "@/lib/resume/content";
 import type { DateDisplayFormat } from "@/lib/resume/date-display";
+import { deleteLocalSharedSectionVersion } from "@/lib/resume/shared-library-storage";
 import {
   addSectionSubVersion,
   composeFromSectionSubVersions,
@@ -131,11 +132,25 @@ export function useResumeVersions(
     [updateStore]
   );
   const deleteVersion = useCallback(
-    (sectionId: SectionId, versionId: string) =>
-      updateStore((value) =>
-        deleteSectionSubVersion(value, sectionId, versionId)
-      ),
-    [updateStore]
+    (sectionId: SectionId, versionId: string) => {
+      setStore((previous) => {
+        if (!previous) return previous;
+        if (previous.sections[sectionId].activeVersionId === versionId) {
+          window.alert("请先切换启用版本再删除");
+          return previous;
+        }
+        try {
+          deleteLocalSharedSectionVersion(sectionId, versionId, previous);
+        } catch (err) {
+          window.alert(
+            err instanceof Error ? err.message : "无法删除该版本"
+          );
+          return previous;
+        }
+        return deleteSectionSubVersion(previous, sectionId, versionId);
+      });
+    },
+    [setStore]
   );
   const moveSection = useCallback(
     (sectionId: SectionId, direction: -1 | 1) =>
