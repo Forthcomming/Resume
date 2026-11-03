@@ -4,6 +4,7 @@ import {
   migrateLegacyStoresToLibraryAndAssemblies,
   parseResumeAssemblyConfig,
   parseSharedSectionLibrary,
+  projectStoreFromLibraryAndAssembly,
   splitStoreToLibraryAndAssembly,
   type ResumeAssemblyConfig,
   type SharedSectionLibrary,
@@ -110,4 +111,21 @@ export function persistLocalStoreToLibraryAndAssembly(
   );
   writeLocalSharedLibrary(merged);
   saveResumeAssemblyConfig(resumeId, assembly);
+}
+
+/**
+ * Read a projected SectionSubVersionsStore for local callers still on the old API.
+ * Prefers assembly + shared library; falls back to legacy full-store keys.
+ */
+export function readProjectedLocalStore(
+  resumeId: string
+): SectionSubVersionsStore | null {
+  const assembly = readResumeAssemblyConfig(resumeId);
+  if (assembly) {
+    return projectStoreFromLibraryAndAssembly(
+      readLocalSharedLibrary(),
+      assembly
+    );
+  }
+  return readSectionSubVersionsStore(resumeId);
 }

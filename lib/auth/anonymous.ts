@@ -8,11 +8,11 @@ import {
   readLocalResumeIndex,
 } from "@/lib/resume/local-storage";
 import { emptyResumeContent } from "@/lib/resume/content";
+import { readProjectedLocalStore } from "@/lib/resume/shared-library-storage";
 import {
   composeFromSectionSubVersions,
   getSectionOrder,
   initSectionSubVersionsStore,
-  readSectionSubVersionsStore,
 } from "@/lib/resume/versions";
 
 /**
@@ -56,7 +56,7 @@ export async function migrateLocalResumesToCloud(): Promise<void> {
 
   const entries = readLocalResumeIndex();
   for (const entry of entries) {
-    const localStore = readSectionSubVersionsStore(entry.id);
+    const localStore = readProjectedLocalStore(entry.id);
     const content =
       (localStore
         ? composeFromSectionSubVersions(localStore)

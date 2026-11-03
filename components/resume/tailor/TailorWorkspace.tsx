@@ -24,12 +24,12 @@ import {
   readLocalResumeContent,
   saveLocalResumeWorkspace,
 } from "@/lib/resume/local-storage";
+import { readProjectedLocalStore } from "@/lib/resume/shared-library-storage";
 import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
 import { defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
 import {
   DEFAULT_SECTION_LABELS,
   initSectionSubVersionsStore,
-  readSectionSubVersionsStore,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type {
@@ -101,7 +101,7 @@ export function TailorWorkspace({
   useEffect(() => {
     if (initialContent) return;
     const localContent = readLocalResumeContent(resumeId);
-    const localStore = readSectionSubVersionsStore(resumeId);
+    const localStore = readProjectedLocalStore(resumeId);
     setContent(localContent);
     setStore(
       localStore ?? (localContent ? initSectionSubVersionsStore(localContent) : null)
