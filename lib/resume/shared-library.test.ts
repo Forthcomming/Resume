@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { emptyResumeContent, emptyWorkEntry } from "@/lib/resume/content";
 import {
+  composeContentFromLibraryAndAssembly,
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
+  migrateLegacyStoresToLibraryAndAssemblies,
   projectStoreFromLibraryAndAssembly,
   splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
 import {
   SECTION_IDS,
   addEntryVersion,
+  composeFromSectionSubVersions,
   initSectionSubVersionsStore,
+  type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 
 describe("emptySharedSectionLibrary", () => {
@@ -132,5 +136,155 @@ describe("splitStoreToLibraryAndAssembly / projectStoreFromLibraryAndAssembly", 
     expect(projected.entrySections.work.order).toEqual([selectedId]);
     expect(projected.entrySections.work.entries[selectedId]).toBeTruthy();
     expect(projected.entrySections.work.entries[unselectedId]).toBeUndefined();
+  });
+});
+
+describe("composeContentFromLibraryAndAssembly", () => {
+  it("compose matches composeFromSectionSubVersions on projected store", () => {
+    const content = emptyResumeContent();
+    content.summary.text = "简介";
+    content.work.entries = [
+      {
+        ...emptyWorkEntry(),
+        company: "网易",
+        title: "交互设计实习",
+        location: "广州",
+        startDate: "2024-01",
+        endDate: "2024-06",
+        summary: "默认摘要",
+        bullets: ["默认要点"],
+      },
+    ];
+    const store = initSectionSubVersionsStore(content);
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const fromCompose = composeContentFromLibraryAndAssembly(library, assembly);
+    const fromLegacy = composeFromSectionSubVersions(
+      projectStoreFromLibraryAndAssembly(library, assembly)
+    );
+    expect(fromCompose).toEqual(fromLegacy);
+  });
+});
+
+describe("migrateLegacyStoresToLibraryAndAssemblies", () => {
+  it("migrate merges versions by id and keeps per-resume active pointers", () => {
+    const contentA = emptyResumeContent();
+    contentA.summary.text = "A 简介";
+    let storeA = initSectionSubVersionsStore(contentA);
+    const sharedId = storeA.sections.summary.versions[0].id;
+
+    const contentB = emptyResumeContent();
+    contentB.summary.text = "B 独有";
+    let storeB = initSectionSubVersionsStore(contentB);
+    const bOwnId = storeB.sections.summary.versions[0].id;
+
+    // Shared version id: storeA has later createdAt (wins); storeB also has its own version.
+    storeA = {
+      ...storeA,
+      sections: {
+        ...storeA.sections,
+        summary: {
+          activeVersionId: sharedId,
+          versions: [
+            {
+              ...storeA.sections.summary.versions[0],
+              id: sharedId,
+              createdAt: "2024-06-01T00:00:00.000Z",
+              content: { text: "共享较新" },
+            },
+          ],
+        },
+      },
+    };
+
+    storeB = {
+      ...storeB,
+      sections: {
+        ...storeB.sections,
+        summary: {
+          activeVersionId: bOwnId,
+          versions: [
+            {
+              id: sharedId,
+              name: "默认",
+              createdAt: "2024-01-01T00:00:00.000Z",
+              createdBy: "user",
+              content: { text: "共享较旧应丢弃" },
+            },
+            storeB.sections.summary.versions[0],
+          ],
+        },
+      },
+    } as SectionSubVersionsStore;
+
+    const { library, assemblies } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: storeA },
+      { resumeId: "b", store: storeB },
+    ]);
+
+    expect(library.sections.summary.versions).toHaveLength(2);
+    const shared = library.sections.summary.versions.find((v) => v.id === sharedId);
+    expect(shared?.content).toEqual({ text: "共享较新" });
+    expect(library.sections.summary.versions.map((v) => v.id).sort()).toEqual(
+      [sharedId, bOwnId].sort()
+    );
+
+    expect(assemblies.a.sections.summary.activeVersionId).toBe(
+      storeA.sections.summary.activeVersionId
+    );
+    expect(assemblies.b.sections.summary.activeVersionId).toBe(
+      storeB.sections.summary.activeVersionId
+    );
+  });
+
+  it("keeps first-seen version when createdAt is equal", () => {
+    const contentA = emptyResumeContent();
+    contentA.summary.text = "先到";
+    let storeA = initSectionSubVersionsStore(contentA);
+    const sharedId = storeA.sections.summary.versions[0].id;
+    const sameCreatedAt = "2024-03-01T00:00:00.000Z";
+
+    storeA = {
+      ...storeA,
+      sections: {
+        ...storeA.sections,
+        summary: {
+          activeVersionId: sharedId,
+          versions: [
+            {
+              ...storeA.sections.summary.versions[0],
+              createdAt: sameCreatedAt,
+              content: { text: "先到保留" },
+            },
+          ],
+        },
+      },
+    };
+
+    const storeB: SectionSubVersionsStore = {
+      ...storeA,
+      sections: {
+        ...storeA.sections,
+        summary: {
+          activeVersionId: sharedId,
+          versions: [
+            {
+              ...storeA.sections.summary.versions[0],
+              createdAt: sameCreatedAt,
+              content: { text: "后到丢弃" },
+            },
+          ],
+        },
+      },
+    };
+
+    const { library } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: storeA },
+      { resumeId: "b", store: storeB },
+    ]);
+
+    expect(library.sections.summary.versions).toHaveLength(1);
+    expect(library.sections.summary.versions[0].content).toEqual({
+      text: "先到保留",
+    });
   });
 });

@@ -5,6 +5,7 @@ import {
 } from "@/lib/resume/date-display";
 import {
   SECTION_IDS,
+  composeFromSectionSubVersions,
   type EntryVersion,
   type ProjectEntryFacts,
   type ProjectEntryVariant,
@@ -281,4 +282,105 @@ export function projectStoreFromLibraryAndAssembly(
       ) as SectionSubVersionsStore["entrySections"]["project"],
     },
   };
+}
+
+/** Compose ResumeContent via project → existing composeFromSectionSubVersions. */
+export function composeContentFromLibraryAndAssembly(
+  library: SharedSectionLibrary,
+  assembly: ResumeAssemblyConfig
+): ResumeContent {
+  return composeFromSectionSubVersions(
+    projectStoreFromLibraryAndAssembly(library, assembly)
+  );
+}
+
+function mergeVersionListsById<T>(
+  existing: SectionSubVersion<T>[],
+  incoming: SectionSubVersion<T>[]
+): SectionSubVersion<T>[] {
+  const byId = new Map(existing.map((v) => [v.id, v]));
+  const order = existing.map((v) => v.id);
+
+  for (const version of incoming) {
+    const prev = byId.get(version.id);
+    if (!prev) {
+      byId.set(version.id, version);
+      order.push(version.id);
+      continue;
+    }
+    // Same id → later createdAt wins; equal → keep first seen.
+    if (version.createdAt > prev.createdAt) {
+      byId.set(version.id, version);
+    }
+  }
+
+  return order.map((id) => byId.get(id)!);
+}
+
+function mergeEntryMaps<TFacts, TVariant>(
+  target: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  >,
+  incoming: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  >
+): void {
+  for (const [entryId, entry] of Object.entries(incoming)) {
+    const prev = target[entryId];
+    if (!prev) {
+      target[entryId] = {
+        facts: jsonClone(entry.facts),
+        versions: jsonClone(entry.versions),
+      };
+      continue;
+    }
+    prev.versions = mergeVersionListsById(prev.versions, entry.versions);
+  }
+}
+
+function mergeLibraries(
+  target: SharedSectionLibrary,
+  incoming: SharedSectionLibrary
+): void {
+  for (const id of SECTION_IDS) {
+    target.sections[id] = {
+      versions: mergeVersionListsById(
+        target.sections[id].versions,
+        incoming.sections[id].versions
+      ),
+    };
+  }
+  mergeEntryMaps(
+    target.entrySections.work.entries,
+    incoming.entrySections.work.entries
+  );
+  mergeEntryMaps(
+    target.entrySections.project.entries,
+    incoming.entrySections.project.entries
+  );
+}
+
+/**
+ * Migrate per-resume legacy stores into one shared library + per-resume assemblies.
+ * Version id conflicts: later createdAt wins; equal keeps first seen.
+ */
+export function migrateLegacyStoresToLibraryAndAssemblies(
+  stores: { resumeId: string; store: SectionSubVersionsStore }[]
+): {
+  library: SharedSectionLibrary;
+  assemblies: Record<string, ResumeAssemblyConfig>;
+} {
+  const library = emptySharedSectionLibrary();
+  const assemblies: Record<string, ResumeAssemblyConfig> = {};
+
+  for (const { resumeId, store } of stores) {
+    const { library: partLib, assembly } =
+      splitStoreToLibraryAndAssembly(store);
+    assemblies[resumeId] = assembly;
+    mergeLibraries(library, partLib);
+  }
+
+  return { library, assemblies };
 }
