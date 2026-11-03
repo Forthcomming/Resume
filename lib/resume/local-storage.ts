@@ -1,9 +1,9 @@
 import type { Resume } from "@/types/resume";
 import type { ResumeContent } from "@/lib/resume/content";
 import { LOCAL_GUEST_USER_ID } from "@/lib/auth/constants";
+import { persistLocalStoreToLibraryAndAssembly } from "@/lib/resume/shared-library-storage";
 import {
   removeSectionSubVersionsStore,
-  saveSectionSubVersionsStore,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 
@@ -114,7 +114,7 @@ export function saveLocalResumeWorkspace(
   versionStore: SectionSubVersionsStore
 ): void {
   saveLocalResumeContent(id, content);
-  saveSectionSubVersionsStore(id, versionStore);
+  persistLocalStoreToLibraryAndAssembly(id, versionStore);
   upsertLocalResume({ id, title: title.trim() });
 }
 

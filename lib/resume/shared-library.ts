@@ -447,6 +447,105 @@ function mergeLibraries(
   );
 }
 
+/** Merge libraries; same version id → later createdAt wins (equal keeps first). */
+export function mergeSharedLibraries(
+  base: SharedSectionLibrary,
+  incoming: SharedSectionLibrary
+): SharedSectionLibrary {
+  const target = parseSharedSectionLibrary(jsonClone(base));
+  mergeLibraries(target, parseSharedSectionLibrary(jsonClone(incoming)));
+  return target;
+}
+
+function preferIncomingVersions<T>(
+  existing: SectionSubVersion<T>[],
+  incoming: SectionSubVersion<T>[]
+): SectionSubVersion<T>[] {
+  const byId = new Map(existing.map((v) => [v.id, v]));
+  const order = existing.map((v) => v.id);
+  for (const version of incoming) {
+    if (!byId.has(version.id)) order.push(version.id);
+    byId.set(version.id, jsonClone(version)); // incoming wins
+  }
+  return order.map((id) => byId.get(id)!);
+}
+
+function preferIncomingEntryMaps<TFacts, TVariant>(
+  base: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  >,
+  incoming: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  >
+): Record<string, { facts: TFacts; versions: EntryVersion<TVariant>[] }> {
+  const result: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  > = {};
+  for (const [id, entry] of Object.entries(base)) {
+    result[id] = {
+      facts: jsonClone(entry.facts),
+      versions: jsonClone(entry.versions),
+    };
+  }
+  for (const [id, entry] of Object.entries(incoming)) {
+    const prev = result[id];
+    if (!prev) {
+      result[id] = {
+        facts: jsonClone(entry.facts),
+        versions: jsonClone(entry.versions),
+      };
+      continue;
+    }
+    result[id] = {
+      facts: jsonClone(entry.facts), // touched entry: incoming facts win
+      versions: preferIncomingVersions(prev.versions, entry.versions),
+    };
+  }
+  return result;
+}
+
+/**
+ * Merge on save: versions present in `incoming` overwrite the same ids in `base`.
+ * Untouched base versions/entries are kept.
+ */
+export function mergeSharedLibraryPreferIncoming(
+  base: SharedSectionLibrary,
+  incoming: SharedSectionLibrary
+): SharedSectionLibrary {
+  const safeBase = parseSharedSectionLibrary(jsonClone(base));
+  const safeIncoming = parseSharedSectionLibrary(jsonClone(incoming));
+  const sections = emptyLibrarySections();
+  for (const id of SECTION_IDS) {
+    sections[id] = {
+      versions: preferIncomingVersions(
+        safeBase.sections[id].versions,
+        safeIncoming.sections[id].versions
+      ),
+    };
+  }
+  return {
+    schemaVersion: SHARED_LIBRARY_SCHEMA,
+    sections,
+    entrySections: {
+      work: {
+        entries: preferIncomingEntryMaps(
+          safeBase.entrySections.work.entries,
+          safeIncoming.entrySections.work.entries
+        ),
+      },
+      project: {
+        entries: preferIncomingEntryMaps(
+          safeBase.entrySections.project.entries,
+          safeIncoming.entrySections.project.entries
+        ),
+      },
+    },
+  };
+}
+
 /**
  * Migrate per-resume legacy stores into one shared library + per-resume assemblies.
  * Version id conflicts: later createdAt wins; equal keeps first seen.
@@ -469,3 +568,4 @@ export function migrateLegacyStoresToLibraryAndAssemblies(
 
   return { library, assemblies };
 }
+

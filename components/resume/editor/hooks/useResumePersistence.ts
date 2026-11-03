@@ -26,10 +26,18 @@ import {
   upsertLocalResume,
 } from "@/lib/resume/local-storage";
 import {
+  emptyResumeAssemblyConfig,
+  projectStoreFromLibraryAndAssembly,
+} from "@/lib/resume/shared-library";
+import {
+  migrateLegacyStoresForResumeIds,
+  persistLocalStoreToLibraryAndAssembly,
+  readResumeAssemblyConfig,
+  saveResumeAssemblyConfig,
+} from "@/lib/resume/shared-library-storage";
+import {
   composeFromSectionSubVersions,
   initSectionSubVersionsStore,
-  readSectionSubVersionsStore,
-  saveSectionSubVersionsStore,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { SaveState } from "../EditorTopBar";
@@ -69,6 +77,27 @@ function persistLocalDraft(resumeId: string, content: ResumeContent): void {
   }
 }
 
+function loadLocalProjectedStore(resumeId: string): {
+  library: ReturnType<typeof migrateLegacyStoresForResumeIds>;
+  store: SectionSubVersionsStore | null;
+} {
+  const resumeIds = [
+    ...new Set([
+      ...readLocalResumeIndex().map((entry) => entry.id),
+      resumeId,
+    ]),
+  ];
+  const library = migrateLegacyStoresForResumeIds(resumeIds);
+  const assembly = readResumeAssemblyConfig(resumeId);
+  if (!assembly) {
+    return { library, store: null };
+  }
+  return {
+    library,
+    store: projectStoreFromLibraryAndAssembly(library, assembly),
+  };
+}
+
 export function useResumePersistence({
   id,
   title,
@@ -98,7 +127,7 @@ export function useResumePersistence({
       }
     }
 
-    const localStore = readSectionSubVersionsStore(id);
+    const { library, store: localStore } = loadLocalProjectedStore(id);
     const localUpdatedAt =
       readLocalResumeIndex().find((entry) => entry.id === id)?.updatedAt ?? null;
 
@@ -117,7 +146,7 @@ export function useResumePersistence({
     }
     if (initialVersionStore) {
       setStore(initialVersionStore);
-      saveSectionSubVersionsStore(id, initialVersionStore);
+      persistLocalStoreToLibraryAndAssembly(id, initialVersionStore);
       return;
     }
     if (localStore) {
@@ -132,16 +161,23 @@ export function useResumePersistence({
       return;
     }
 
-    const next = initSectionSubVersionsStore(baseContent);
-    setStore(next);
-    saveSectionSubVersionsStore(id, next);
+    // No assembly and no legacy: blank projection (new local resume).
+    // Cloud hydrate without version_store still seeds from content until Task 6.
     if (initialContent && !initialVersionStore) {
+      const next = initSectionSubVersionsStore(baseContent);
+      setStore(next);
+      persistLocalStoreToLibraryAndAssembly(id, next);
       void saveResumeWorkspaceAction(
         id,
         composeFromSectionSubVersions(next),
         next
       );
+      return;
     }
+
+    const emptyAssembly = emptyResumeAssemblyConfig();
+    saveResumeAssemblyConfig(id, emptyAssembly);
+    setStore(projectStoreFromLibraryAndAssembly(library, emptyAssembly));
   }, [id, initialContent, initialVersionStore, serverUpdatedAt]);
 
   const composedContent = useMemo(
@@ -152,7 +188,7 @@ export function useResumePersistence({
   const saveNow = useCallback(
     async (nextStore: SectionSubVersionsStore, content: ResumeContent) => {
       setSaveState("saving");
-      saveSectionSubVersionsStore(id, nextStore);
+      persistLocalStoreToLibraryAndAssembly(id, nextStore);
       try {
         const result = await saveResumeWorkspaceAction(id, content, nextStore);
         if (!result.configured) {

@@ -5,6 +5,7 @@ import {
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
   isResumeAssemblyConfig,
+  mergeSharedLibraryPreferIncoming,
   migrateLegacyStoresToLibraryAndAssemblies,
   parseSharedSectionLibrary,
   projectStoreFromLibraryAndAssembly,
@@ -309,5 +310,42 @@ describe("migrateLegacyStoresToLibraryAndAssemblies", () => {
     expect(library.sections.summary.versions[0].content).toEqual({
       text: "先到保留",
     });
+  });
+});
+
+describe("mergeSharedLibraryPreferIncoming", () => {
+  it("lets incoming overwrite the same version id regardless of createdAt", () => {
+    const base = emptySharedSectionLibrary();
+    base.sections.summary.versions = [
+      {
+        id: "s1",
+        name: "默认",
+        content: { text: "旧" },
+        createdAt: "2026-01-02T00:00:00.000Z",
+        createdBy: "user",
+      },
+    ];
+    const incoming = emptySharedSectionLibrary();
+    incoming.sections.summary.versions = [
+      {
+        id: "s1",
+        name: "默认",
+        content: { text: "新" },
+        createdAt: "2026-01-01T00:00:00.000Z",
+        createdBy: "user",
+      },
+      {
+        id: "s2",
+        name: "副本",
+        content: { text: "另" },
+        createdAt: "2026-01-03T00:00:00.000Z",
+        createdBy: "user",
+      },
+    ];
+
+    const merged = mergeSharedLibraryPreferIncoming(base, incoming);
+    expect(merged.sections.summary.versions).toHaveLength(2);
+    expect(merged.sections.summary.versions[0].content).toEqual({ text: "新" });
+    expect(merged.sections.summary.versions[1].id).toBe("s2");
   });
 });
