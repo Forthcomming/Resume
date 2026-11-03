@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { emptyResumeContent, emptyWorkEntry } from "@/lib/resume/content";
 import {
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
+  projectStoreFromLibraryAndAssembly,
+  splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
-import { SECTION_IDS } from "@/lib/resume/versions";
+import {
+  SECTION_IDS,
+  addEntryVersion,
+  initSectionSubVersionsStore,
+} from "@/lib/resume/versions";
 
 describe("emptySharedSectionLibrary", () => {
   it("has schemaVersion 1 and empty version lists for every section", () => {
@@ -27,5 +34,103 @@ describe("emptyResumeAssemblyConfig", () => {
     for (const id of SECTION_IDS) {
       expect(a.sections[id].activeVersionId).toBe("");
     }
+  });
+});
+
+describe("splitStoreToLibraryAndAssembly / projectStoreFromLibraryAndAssembly", () => {
+  it("round-trips a store through split + project", () => {
+    const content = emptyResumeContent();
+    content.basic_info.name = "测试";
+    content.summary.text = "简介";
+    const store = initSectionSubVersionsStore(content);
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    const projected = projectStoreFromLibraryAndAssembly(library, assembly);
+    expect(projected.sections.summary.versions[0].content).toEqual(
+      store.sections.summary.versions[0].content
+    );
+    expect(projected.sections.summary.activeVersionId).toBe(
+      store.sections.summary.activeVersionId
+    );
+    expect(projected.sectionOrder).toEqual(store.sectionOrder);
+  });
+
+  it("splits work entry with two variants: library keeps both, assembly only active+enabled", () => {
+    const content = emptyResumeContent();
+    content.work.entries = [
+      {
+        ...emptyWorkEntry(),
+        company: "网易",
+        title: "交互设计实习",
+        location: "广州",
+        startDate: "2024-01",
+        endDate: "2024-06",
+        summary: "默认摘要",
+        bullets: ["默认要点"],
+      },
+    ];
+    let store = initSectionSubVersionsStore(content);
+    const entryId = store.entrySections.work.order[0];
+    expect(entryId).toBeTruthy();
+    store = addEntryVersion(store, "work", entryId, "校招版", {
+      content: {
+        title: "UX 实习",
+        summary: "校招摘要",
+        bullets: ["校招要点"],
+      },
+    });
+    const entry = store.entrySections.work.entries[entryId];
+    expect(entry.versions).toHaveLength(2);
+
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+
+    const libEntry = library.entrySections.work.entries[entryId];
+    expect(libEntry.versions).toHaveLength(2);
+    expect(libEntry.versions.map((v) => v.id)).toEqual(
+      entry.versions.map((v) => v.id)
+    );
+    expect(libEntry.facts).toEqual(entry.facts);
+
+    const asmEntry = assembly.entrySections.work.entries[entryId];
+    expect(Object.keys(asmEntry).sort()).toEqual(
+      ["activeVersionId", "enabled"].sort()
+    );
+    expect(asmEntry.activeVersionId).toBe(entry.activeVersionId);
+    expect(asmEntry.enabled).toBe(entry.enabled);
+    expect(assembly.entrySections.work.order).toEqual([entryId]);
+  });
+
+  it("omits library entries not listed in assembly.order from projected order", () => {
+    const content = emptyResumeContent();
+    content.work.entries = [
+      {
+        ...emptyWorkEntry(),
+        company: "公司A",
+        title: "职位A",
+        startDate: "2023-01",
+        endDate: "2023-06",
+      },
+      {
+        ...emptyWorkEntry(),
+        company: "公司B",
+        title: "职位B",
+        startDate: "2024-01",
+        endDate: "2024-06",
+      },
+    ];
+    const store = initSectionSubVersionsStore(content);
+    const [selectedId, unselectedId] = store.entrySections.work.order;
+    expect(selectedId).toBeTruthy();
+    expect(unselectedId).toBeTruthy();
+
+    const { library, assembly } = splitStoreToLibraryAndAssembly(store);
+    expect(library.entrySections.work.entries[unselectedId]).toBeTruthy();
+
+    assembly.entrySections.work.order = [selectedId];
+    delete assembly.entrySections.work.entries[unselectedId];
+
+    const projected = projectStoreFromLibraryAndAssembly(library, assembly);
+    expect(projected.entrySections.work.order).toEqual([selectedId]);
+    expect(projected.entrySections.work.entries[selectedId]).toBeTruthy();
+    expect(projected.entrySections.work.entries[unselectedId]).toBeUndefined();
   });
 });
