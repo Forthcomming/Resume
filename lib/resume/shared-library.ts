@@ -6,6 +6,8 @@ import {
 import {
   SECTION_IDS,
   composeFromSectionSubVersions,
+  isResumeAssemblyConfig,
+  parseResumeAssemblyConfig as parseAssemblyConfigRaw,
   type EntryVersion,
   type ProjectEntryFacts,
   type ProjectEntryVariant,
@@ -15,6 +17,8 @@ import {
   type WorkEntryFacts,
   type WorkEntryVariant,
 } from "@/lib/resume/versions";
+
+export { isResumeAssemblyConfig };
 
 export const SHARED_LIBRARY_SCHEMA = 1 as const;
 export const ASSEMBLY_SCHEMA = 1 as const;
@@ -96,6 +100,87 @@ export function emptyResumeAssemblyConfig(): ResumeAssemblyConfig {
       project: { order: [], entries: {} },
     },
   };
+}
+
+function sanitizeLibraryVersions<T>(
+  versions: unknown
+): SectionSubVersion<T>[] {
+  if (!Array.isArray(versions)) return [];
+  return versions
+    .filter((v): v is SectionSubVersion<T> => {
+      if (!v || typeof v !== "object") return false;
+      const item = v as SectionSubVersion<T>;
+      return typeof item.id === "string" && !!item.id;
+    })
+    .map((v) => jsonClone(v));
+}
+
+function sanitizeLibraryEntryMap<TFacts, TVariant>(
+  entries: unknown
+): Record<string, { facts: TFacts; versions: EntryVersion<TVariant>[] }> {
+  if (!entries || typeof entries !== "object") return {};
+  const result: Record<
+    string,
+    { facts: TFacts; versions: EntryVersion<TVariant>[] }
+  > = {};
+  for (const [id, raw] of Object.entries(entries as Record<string, unknown>)) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as {
+      facts?: TFacts;
+      versions?: EntryVersion<TVariant>[];
+    };
+    if (!entry.facts || typeof entry.facts !== "object") continue;
+    result[id] = {
+      facts: jsonClone(entry.facts),
+      versions: sanitizeLibraryVersions<TVariant>(entry.versions),
+    };
+  }
+  return result;
+}
+
+/** Parse / sanitize library JSON. Returns empty library on null/garbage. */
+export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
+  if (!raw || typeof raw !== "object") return emptySharedSectionLibrary();
+  const value = raw as Partial<SharedSectionLibrary>;
+  if (value.schemaVersion !== SHARED_LIBRARY_SCHEMA) {
+    return emptySharedSectionLibrary();
+  }
+  if (!value.sections || typeof value.sections !== "object") {
+    return emptySharedSectionLibrary();
+  }
+
+  const sections = emptyLibrarySections();
+  for (const id of SECTION_IDS) {
+    sections[id] = {
+      versions: sanitizeLibraryVersions(value.sections[id]?.versions),
+    };
+  }
+
+  return {
+    schemaVersion: SHARED_LIBRARY_SCHEMA,
+    sections,
+    entrySections: {
+      work: {
+        entries: sanitizeLibraryEntryMap<WorkEntryFacts, WorkEntryVariant>(
+          value.entrySections?.work?.entries
+        ),
+      },
+      project: {
+        entries: sanitizeLibraryEntryMap<
+          ProjectEntryFacts,
+          ProjectEntryVariant
+        >(value.entrySections?.project?.entries),
+      },
+    },
+  };
+}
+
+/** Typed wrapper over versions.parseResumeAssemblyConfig (null = legacy/invalid). */
+export function parseResumeAssemblyConfig(
+  raw: unknown
+): ResumeAssemblyConfig | null {
+  const parsed = parseAssemblyConfigRaw(raw);
+  return parsed ? (parsed as ResumeAssemblyConfig) : null;
 }
 
 function jsonClone<T>(value: T): T {

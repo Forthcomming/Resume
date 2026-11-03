@@ -422,7 +422,7 @@ export function initSectionSubVersionsStore(
   };
 }
 
-function isSectionSubVersionsStore(
+export function isSectionSubVersionsStore(
   value: unknown
 ): value is SectionSubVersionsStore {
   if (!value || typeof value !== "object") return false;
@@ -433,6 +433,145 @@ function isSectionSubVersionsStore(
     !!v.entrySections?.work?.entries &&
     !!v.entrySections?.project?.entries
   );
+}
+
+/**
+ * Resume assembly (schemaVersion 1, selection only).
+ * Rejects legacy SectionSubVersionsStore (schemaVersion 2) and v1 stores that still carry versions[].
+ */
+export type ParsedResumeAssemblyConfig = {
+  schemaVersion: 1;
+  sectionOrder: SectionId[];
+  sectionTitles: Partial<Record<SectionId, string>>;
+  dateDisplayFormat?: DateDisplayFormat;
+  sections: { [K in SectionId]: { activeVersionId: string } };
+  entrySections: {
+    work: {
+      order: string[];
+      entries: Record<string, { enabled: boolean; activeVersionId: string }>;
+    };
+    project: {
+      order: string[];
+      entries: Record<string, { enabled: boolean; activeVersionId: string }>;
+    };
+  };
+};
+
+function isAssemblyEntryPointer(
+  value: unknown
+): value is { enabled: boolean; activeVersionId: string } {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  if (typeof entry.enabled !== "boolean") return false;
+  if (typeof entry.activeVersionId !== "string") return false;
+  // Legacy store entry modules carry facts/versions — not assembly.
+  if ("versions" in entry || "facts" in entry) return false;
+  return true;
+}
+
+export function isResumeAssemblyConfig(
+  value: unknown
+): value is ParsedResumeAssemblyConfig {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  // Legacy projected store uses schemaVersion 2 — never treat as assembly.
+  if (v.schemaVersion !== 1) return false;
+  if (!Array.isArray(v.sectionOrder)) return false;
+  if (!v.sections || typeof v.sections !== "object") return false;
+
+  for (const id of SECTION_IDS) {
+    const bucket = (v.sections as Record<string, unknown>)[id];
+    if (!bucket || typeof bucket !== "object") return false;
+    const b = bucket as Record<string, unknown>;
+    if (typeof b.activeVersionId !== "string") return false;
+    // Legacy schemaVersion 1 section store still has versions[] — reject.
+    if ("versions" in b) return false;
+  }
+
+  const entrySections = v.entrySections as
+    | {
+        work?: { order?: unknown; entries?: Record<string, unknown> };
+        project?: { order?: unknown; entries?: Record<string, unknown> };
+      }
+    | undefined;
+  if (!entrySections?.work || !entrySections?.project) return false;
+  if (!Array.isArray(entrySections.work.order)) return false;
+  if (!Array.isArray(entrySections.project.order)) return false;
+  if (!entrySections.work.entries || typeof entrySections.work.entries !== "object") {
+    return false;
+  }
+  if (
+    !entrySections.project.entries ||
+    typeof entrySections.project.entries !== "object"
+  ) {
+    return false;
+  }
+  for (const entry of Object.values(entrySections.work.entries)) {
+    if (!isAssemblyEntryPointer(entry)) return false;
+  }
+  for (const entry of Object.values(entrySections.project.entries)) {
+    if (!isAssemblyEntryPointer(entry)) return false;
+  }
+  return true;
+}
+
+function sanitizeAssemblyEntryPointers(
+  order: unknown,
+  entries: Record<string, unknown> | undefined
+): {
+  order: string[];
+  entries: Record<string, { enabled: boolean; activeVersionId: string }>;
+} {
+  const safeEntries: Record<
+    string,
+    { enabled: boolean; activeVersionId: string }
+  > = {};
+  for (const [id, raw] of Object.entries(entries ?? {})) {
+    if (!isAssemblyEntryPointer(raw)) continue;
+    safeEntries[id] = {
+      enabled: raw.enabled,
+      activeVersionId: raw.activeVersionId,
+    };
+  }
+  const safeOrder = (Array.isArray(order) ? order : [])
+    .filter((id): id is string => typeof id === "string" && !!safeEntries[id])
+    .filter((id, index, list) => list.indexOf(id) === index);
+  for (const id of Object.keys(safeEntries)) {
+    if (!safeOrder.includes(id)) safeOrder.push(id);
+  }
+  return { order: safeOrder, entries: safeEntries };
+}
+
+/** Parse assembly JSON. Returns null for legacy stores / garbage (caller migrates). */
+export function parseResumeAssemblyConfig(
+  raw: unknown
+): ParsedResumeAssemblyConfig | null {
+  if (!isResumeAssemblyConfig(raw)) return null;
+  const sections = {} as ParsedResumeAssemblyConfig["sections"];
+  for (const id of SECTION_IDS) {
+    sections[id] = {
+      activeVersionId: raw.sections[id]?.activeVersionId ?? "",
+    };
+  }
+  return {
+    schemaVersion: 1,
+    sectionOrder: sanitizeSectionOrder(raw.sectionOrder),
+    sectionTitles: sanitizeSectionTitles(raw.sectionTitles),
+    dateDisplayFormat: isDateDisplayFormat(raw.dateDisplayFormat)
+      ? raw.dateDisplayFormat
+      : DEFAULT_DATE_DISPLAY_FORMAT,
+    sections,
+    entrySections: {
+      work: sanitizeAssemblyEntryPointers(
+        raw.entrySections.work.order,
+        raw.entrySections.work.entries as Record<string, unknown>
+      ),
+      project: sanitizeAssemblyEntryPointers(
+        raw.entrySections.project.order,
+        raw.entrySections.project.entries as Record<string, unknown>
+      ),
+    },
+  };
 }
 
 function isLegacySectionSubVersionsStore(

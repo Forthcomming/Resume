@@ -4,7 +4,9 @@ import {
   composeContentFromLibraryAndAssembly,
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
+  isResumeAssemblyConfig,
   migrateLegacyStoresToLibraryAndAssemblies,
+  parseSharedSectionLibrary,
   projectStoreFromLibraryAndAssembly,
   splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
@@ -25,6 +27,27 @@ describe("emptySharedSectionLibrary", () => {
     }
     expect(lib.entrySections.work.entries).toEqual({});
     expect(lib.entrySections.project.entries).toEqual({});
+  });
+});
+
+describe("parseSharedSectionLibrary / isResumeAssemblyConfig", () => {
+  it("parseSharedSectionLibrary returns empty on null/garbage", () => {
+    expect(parseSharedSectionLibrary(null).sections.summary.versions).toEqual(
+      []
+    );
+    expect(parseSharedSectionLibrary("nope").sections.summary.versions).toEqual(
+      []
+    );
+    expect(
+      parseSharedSectionLibrary({ schemaVersion: 99 }).sections.summary.versions
+    ).toEqual([]);
+  });
+
+  it("isResumeAssemblyConfig accepts assembly schema and rejects schemaVersion 2 store", () => {
+    expect(isResumeAssemblyConfig(emptyResumeAssemblyConfig())).toBe(true);
+    expect(
+      isResumeAssemblyConfig(initSectionSubVersionsStore(emptyResumeContent()))
+    ).toBe(false);
   });
 });
 
