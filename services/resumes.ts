@@ -5,13 +5,23 @@ import { getCurrentUserId } from "@/lib/auth/user";
 import { canPersistToCloud, isCloudSyncEnabled } from "@/lib/storage/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
-  getSectionOrder,
-  initSectionSubVersionsStore,
+  emptyResumeAssemblyConfig,
+  mergeSharedLibraryPreferIncoming,
+  splitStoreToLibraryAndAssembly,
+} from "@/lib/resume/shared-library";
+import {
+  emptyResumeContent,
+  type ResumeContent,
+} from "@/lib/resume/content";
+import {
   sanitizeSectionSubVersionsStore,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { Resume } from "@/types/resume";
-import type { ResumeContent } from "@/lib/resume/content";
+import {
+  getSectionLibrary,
+  upsertSectionLibrary,
+} from "@/services/section-library";
 
 function byUpdatedDesc(a: Resume, b: Resume): number {
   return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
@@ -87,12 +97,17 @@ export async function getResume(id: string): Promise<Resume | null> {
 }
 
 /**
- * Create a resume under auth.uid() via the session client (RLS).
+ * Create a blank resume under auth.uid() via the session client (RLS).
+ * Empty content + empty assembly; does not seed or merge library.
  * Returns null when not signed in / cloud off (caller uses localStorage).
+ *
+ * `content` is accepted for call-site compatibility (e.g. parse import) and
+ * stored as-is, but version_store is always a blank assembly — never
+ * initSectionSubVersionsStore, so empty shells are not merged into library.
  */
 export async function createResume(
   title: string,
-  content: ResumeContent
+  content: ResumeContent = emptyResumeContent()
 ): Promise<string | null> {
   const userId = await getCurrentUserId();
   if (!canPersistToCloud(userId)) return null;
@@ -100,17 +115,17 @@ export async function createResume(
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
-  const versionStore = initSectionSubVersionsStore(content);
+  const assembly = emptyResumeAssemblyConfig();
 
   const { data, error } = await supabase
     .from("resumes")
     .insert({
       user_id: userId,
       title,
-      section_order: getSectionOrder(versionStore),
+      section_order: assembly.sectionOrder,
       tags: [],
       content,
-      version_store: versionStore,
+      version_store: assembly,
     })
     .select("id")
     .single();
@@ -122,7 +137,10 @@ export async function createResume(
   return data.id as string;
 }
 
-/** Create a resume with an existing version store, used for tailored copies. */
+/**
+ * Create a resume from an existing projected store (e.g. tailored copy).
+ * Writes assembly to version_store and merges versions into the user library.
+ */
 export async function createResumeWorkspace(
   title: string,
   content: ResumeContent,
@@ -135,15 +153,28 @@ export async function createResumeWorkspace(
   if (!supabase) return null;
 
   const sanitized = sanitizeSectionSubVersionsStore(versionStore);
+  const { library, assembly } = splitStoreToLibraryAndAssembly(sanitized);
+
+  const cloudLibrary = await getSectionLibrary();
+  const merged = mergeSharedLibraryPreferIncoming(
+    cloudLibrary ?? library,
+    library
+  );
+  // Best-effort: resume create still proceeds if section_libraries table
+  // is not migrated yet.
+  if (!(await upsertSectionLibrary(merged))) {
+    console.error("[resumes] library upsert failed during workspace create");
+  }
+
   const { data, error } = await supabase
     .from("resumes")
     .insert({
       user_id: userId,
       title: title.trim(),
-      section_order: getSectionOrder(sanitized),
+      section_order: assembly.sectionOrder,
       tags: [],
       content,
-      version_store: sanitized,
+      version_store: assembly,
     })
     .select("id")
     .single();

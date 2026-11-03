@@ -3,6 +3,7 @@ import { EnsureAnonymousSession } from "@/components/auth/EnsureAnonymousSession
 import { TailorWorkspace } from "@/components/resume/tailor/TailorWorkspace";
 import { getResumeWorkspace } from "@/services/resume-content";
 import { getResume } from "@/services/resumes";
+import { projectStoreFromLibraryAndAssembly } from "@/lib/resume/shared-library";
 
 export default async function ResumeTailorPage({
   params,
@@ -18,6 +19,14 @@ export default async function ResumeTailorPage({
   const fallbackTitle = searchParams.title?.trim();
   if (!resume && !fallbackTitle) notFound();
 
+  const initialVersionStore =
+    workspace?.assembly != null
+      ? projectStoreFromLibraryAndAssembly(
+          workspace.library,
+          workspace.assembly
+        )
+      : null;
+
   return (
     <>
       <EnsureAnonymousSession />
@@ -25,8 +34,8 @@ export default async function ResumeTailorPage({
         resumeId={params.id}
         sourceTitle={resume?.title ?? fallbackTitle ?? "未命名简历"}
         initialContent={workspace?.content ?? null}
-        initialVersionStore={workspace?.versionStore ?? null}
-        cloudBacked={Boolean(workspace?.content && workspace.versionStore)}
+        initialVersionStore={initialVersionStore}
+        cloudBacked={Boolean(workspace?.content && initialVersionStore)}
       />
     </>
   );

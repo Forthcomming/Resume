@@ -3,6 +3,7 @@ import { getResume } from "@/services/resumes";
 import { getResumeWorkspace } from "@/services/resume-content";
 import { ResumeEditor } from "@/components/resume/editor/ResumeEditor";
 import { EnsureAnonymousSession } from "@/components/auth/EnsureAnonymousSession";
+import { projectStoreFromLibraryAndAssembly } from "@/lib/resume/shared-library";
 
 export default async function ResumeEditorPage({
   params,
@@ -20,6 +21,13 @@ export default async function ResumeEditorPage({
   }
 
   const workspace = await getResumeWorkspace(params.id);
+  const initialVersionStore =
+    workspace?.assembly != null
+      ? projectStoreFromLibraryAndAssembly(
+          workspace.library,
+          workspace.assembly
+        )
+      : null;
 
   return (
     <>
@@ -28,7 +36,7 @@ export default async function ResumeEditorPage({
         id={params.id}
         title={resume?.title ?? fallbackTitle ?? "未命名简历"}
         initialContent={workspace?.content ?? null}
-        initialVersionStore={workspace?.versionStore ?? null}
+        initialVersionStore={initialVersionStore}
         serverUpdatedAt={workspace?.updatedAt ?? null}
       />
     </>

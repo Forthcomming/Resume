@@ -13,6 +13,10 @@ import {
 import { getResumeWorkspace } from "@/services/resume-content";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
+import {
+  projectStoreFromLibraryAndAssembly,
+  splitStoreToLibraryAndAssembly,
+} from "@/lib/resume/shared-library";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersionsStore } from "@/lib/resume/versions";
 import type {
@@ -31,6 +35,7 @@ export async function saveResumeContentAction(
   return { ok, configured: true };
 }
 
+/** Save from projected editor store: split → assembly + library upsert. */
 export async function saveResumeWorkspaceAction(
   id: string,
   content: ResumeContent,
@@ -39,7 +44,8 @@ export async function saveResumeWorkspaceAction(
   if (!isSupabaseConfigured) {
     return { ok: false, configured: false };
   }
-  const ok = await saveResumeWorkspace(id, content, versionStore);
+  const { library, assembly } = splitStoreToLibraryAndAssembly(versionStore);
+  const ok = await saveResumeWorkspace(id, content, assembly, library);
   return { ok, configured: true };
 }
 
@@ -83,7 +89,14 @@ export async function createTailoredResumeAction(input: {
     getResume(input.sourceResumeId),
     getResumeWorkspace(input.sourceResumeId),
   ]);
-  if (!resume || !workspace?.content || !workspace.versionStore) {
+  const sourceStore =
+    workspace?.assembly != null
+      ? projectStoreFromLibraryAndAssembly(
+          workspace.library,
+          workspace.assembly
+        )
+      : null;
+  if (!resume || !workspace?.content || !sourceStore) {
     return {
       ok: false,
       configured: true,
@@ -95,7 +108,7 @@ export async function createTailoredResumeAction(input: {
     const tailored = buildTailoredWorkspace({
       sourceTitle: resume.title,
       sourceContent: workspace.content,
-      sourceStore: workspace.versionStore,
+      sourceStore,
       expectedFingerprint: input.plan.sourceFingerprint,
       plan: input.plan,
       selected: input.selected,

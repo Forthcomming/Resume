@@ -18,6 +18,8 @@ import {
   upsertLocalResume,
 } from "@/lib/resume/local-storage";
 import { emptyResumeContent } from "@/lib/resume/content";
+import { emptyResumeAssemblyConfig } from "@/lib/resume/shared-library";
+import { saveResumeAssemblyConfig } from "@/lib/resume/shared-library-storage";
 import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 
 interface NewResumeDialogProps {
@@ -169,6 +171,8 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     const id = crypto.randomUUID();
     try {
       saveLocalResumeContent(id, emptyResumeContent());
+      // Blank assembly only — do not seed library versions into this resume.
+      saveResumeAssemblyConfig(id, emptyResumeAssemblyConfig());
       upsertLocalResume({ id, title: name });
     } catch {
       /* ignore quota errors */

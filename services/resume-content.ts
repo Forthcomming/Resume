@@ -4,18 +4,30 @@ import {
   type ResumeContent,
 } from "@/lib/resume/content";
 import {
-  getSectionOrder,
+  emptyResumeAssemblyConfig,
+  emptySharedSectionLibrary,
+  mergeSharedLibraryPreferIncoming,
+  parseResumeAssemblyConfig,
+  parseSharedSectionLibrary,
+  splitStoreToLibraryAndAssembly,
+  type ResumeAssemblyConfig,
+  type SharedSectionLibrary,
+} from "@/lib/resume/shared-library";
+import {
   parseSectionSubVersionsStore,
-  sanitizeSectionSubVersionsStore,
-  type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import { getCurrentUserId } from "@/lib/auth/user";
 import { canPersistToCloud, isCloudSyncEnabled } from "@/lib/storage/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import {
+  getSectionLibrary,
+  upsertSectionLibrary,
+} from "@/services/section-library";
 
 export interface ResumeWorkspace {
   content: ResumeContent | null;
-  versionStore: SectionSubVersionsStore | null;
+  assembly: ResumeAssemblyConfig | null;
+  library: SharedSectionLibrary;
   updatedAt: string | null;
 }
 
@@ -31,7 +43,30 @@ export async function getResumeContent(
 }
 
 /**
- * Read content + version_store + updated_at for editor hydration.
+ * Resolve version_store JSON: assembly preferred; legacy full store → split.
+ */
+function resolveAssemblyFromVersionStore(
+  raw: unknown,
+  library: SharedSectionLibrary
+): {
+  assembly: ResumeAssemblyConfig | null;
+  library: SharedSectionLibrary;
+} {
+  const assembly = parseResumeAssemblyConfig(raw);
+  if (assembly) return { assembly, library };
+
+  const legacy = parseSectionSubVersionsStore(raw);
+  if (!legacy) return { assembly: null, library };
+
+  const split = splitStoreToLibraryAndAssembly(legacy);
+  return {
+    assembly: split.assembly,
+    library: mergeSharedLibraryPreferIncoming(library, split.library),
+  };
+}
+
+/**
+ * Read content + assembly + account library + updated_at for editor hydration.
  */
 export async function getResumeWorkspace(
   id: string
@@ -44,17 +79,24 @@ export async function getResumeWorkspace(
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from("resumes")
-    .select("content, version_store, updated_at")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, cloudLibrary] = await Promise.all([
+    supabase
+      .from("resumes")
+      .select("content, version_store, updated_at")
+      .eq("id", id)
+      .maybeSingle(),
+    getSectionLibrary(),
+  ]);
 
   if (error || !data) return null;
 
+  const library = cloudLibrary ?? emptySharedSectionLibrary();
+  const resolved = resolveAssemblyFromVersionStore(data.version_store, library);
+
   return {
     content: normalizeResumeContent(data.content as Partial<ResumeContent>),
-    versionStore: parseSectionSubVersionsStore(data.version_store),
+    assembly: resolved.assembly,
+    library: resolved.library,
     updatedAt:
       typeof data.updated_at === "string" ? data.updated_at : null,
   };
@@ -62,7 +104,7 @@ export async function getResumeWorkspace(
 
 /**
  * Persist structured content via the user session (RLS).
- * Prefer saveResumeWorkspace when version store is available.
+ * Prefer saveResumeWorkspace when assembly + library are available.
  */
 export async function saveResumeContent(
   id: string,
@@ -83,12 +125,14 @@ export async function saveResumeContent(
 }
 
 /**
- * Persist composed content + full version store + section_order in one write.
+ * Persist composed content + assembly to resumes.version_store,
+ * and upsert the account section library (merged with existing).
  */
 export async function saveResumeWorkspace(
   id: string,
   content: ResumeContent,
-  versionStore: SectionSubVersionsStore
+  assembly: ResumeAssemblyConfig,
+  library: SharedSectionLibrary
 ): Promise<boolean> {
   const userId = await getCurrentUserId();
   if (!canPersistToCloud(userId)) return false;
@@ -96,14 +140,23 @@ export async function saveResumeWorkspace(
   const supabase = await getSupabaseServerClient();
   if (!supabase) return false;
 
-  const sanitized = sanitizeSectionSubVersionsStore(versionStore);
+  const sanitizedAssembly =
+    parseResumeAssemblyConfig(assembly) ?? emptyResumeAssemblyConfig();
+  const incomingLibrary = parseSharedSectionLibrary(library);
+  const existing = (await getSectionLibrary()) ?? emptySharedSectionLibrary();
+  const merged = mergeSharedLibraryPreferIncoming(existing, incomingLibrary);
+
+  // Best-effort library upsert so assembly/content still save before migration.
+  if (!(await upsertSectionLibrary(merged))) {
+    console.error("[resume-content] section library upsert failed");
+  }
 
   const { error } = await supabase
     .from("resumes")
     .update({
       content,
-      version_store: sanitized,
-      section_order: getSectionOrder(sanitized),
+      version_store: sanitizedAssembly,
+      section_order: sanitizedAssembly.sectionOrder,
     })
     .eq("id", id);
 

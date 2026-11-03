@@ -38,6 +38,7 @@ import {
 import {
   composeFromSectionSubVersions,
   initSectionSubVersionsStore,
+  SECTION_IDS,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { SaveState } from "../EditorTopBar";
@@ -77,16 +78,37 @@ function persistLocalDraft(resumeId: string, content: ResumeContent): void {
   }
 }
 
+/** Projected blank store: no versions selected/attached. */
+function isEmptyProjectedStore(store: SectionSubVersionsStore): boolean {
+  for (const id of SECTION_IDS) {
+    if (store.sections[id].versions.length > 0) return false;
+  }
+  if (store.entrySections.work.order.length > 0) return false;
+  if (store.entrySections.project.order.length > 0) return false;
+  return true;
+}
+
+/** True when content has user-facing data beyond a blank template (e.g. parse import). */
+function contentHasSubstance(content: ResumeContent): boolean {
+  if (content.basic_info.name.trim()) return true;
+  if (content.summary.text.trim()) return true;
+  if (content.education.entries.length > 0) return true;
+  if (content.skills.categories.length > 0) return true;
+  if (content.work.entries.length > 0) return true;
+  if (content.project.entries.length > 0) return true;
+  return false;
+}
+
 function loadLocalProjectedStore(resumeId: string): {
   library: ReturnType<typeof migrateLegacyStoresForResumeIds>;
   store: SectionSubVersionsStore | null;
 } {
-  const resumeIds = [
-    ...new Set([
+  const resumeIds = Array.from(
+    new Set([
       ...readLocalResumeIndex().map((entry) => entry.id),
       resumeId,
-    ]),
-  ];
+    ])
+  );
   const library = migrateLegacyStoresForResumeIds(resumeIds);
   const assembly = readResumeAssemblyConfig(resumeId);
   if (!assembly) {
@@ -145,6 +167,22 @@ export function useResumePersistence({
       return;
     }
     if (initialVersionStore) {
+      // Import path: blank assembly + substantive content → seed once into store.
+      if (
+        isEmptyProjectedStore(initialVersionStore) &&
+        initialContent &&
+        contentHasSubstance(initialContent)
+      ) {
+        const next = initSectionSubVersionsStore(initialContent);
+        setStore(next);
+        persistLocalStoreToLibraryAndAssembly(id, next);
+        void saveResumeWorkspaceAction(
+          id,
+          composeFromSectionSubVersions(next),
+          next
+        );
+        return;
+      }
       setStore(initialVersionStore);
       persistLocalStoreToLibraryAndAssembly(id, initialVersionStore);
       return;
@@ -161,9 +199,10 @@ export function useResumePersistence({
       return;
     }
 
-    // No assembly and no legacy: blank projection (new local resume).
-    // Cloud hydrate without version_store still seeds from content until Task 6.
-    if (initialContent && !initialVersionStore) {
+    // No assembly and no legacy: blank projection (new resume).
+    // Do not pull existing library entries into assembly.order.
+    // Import without assembly still seeds from content.
+    if (initialContent && contentHasSubstance(initialContent)) {
       const next = initSectionSubVersionsStore(baseContent);
       setStore(next);
       persistLocalStoreToLibraryAndAssembly(id, next);
