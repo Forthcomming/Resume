@@ -1,4 +1,4 @@
-import type { ResumeContent } from "@/lib/resume/content";
+import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
 import {
   addEntryVersion,
   addSectionSubVersion,
@@ -6,9 +6,7 @@ import {
   setActiveEntryVersion,
   setActiveSectionVersion,
   setEntryEnabled,
-  type ProjectEntryVariant,
   type SectionSubVersionsStore,
-  type WorkEntryVariant,
 } from "@/lib/resume/versions";
 import type { JdRecommendationAction } from "@/types/jd-tailoring";
 
@@ -69,7 +67,7 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
     const first = group[0]; const entry = result.entrySections[first.sectionId].entries[first.entryId];
     const source = entry?.versions.find((version) => version.id === first.versionId);
     if (!entry || !source) throw new Error("推荐经历版本不存在");
-    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntryVariant | ProjectEntryVariant;
+    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntry | ProjectEntry;
     for (const action of group) {
       if (next.bullets[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
       next.bullets[action.bulletIndex] = action.suggested.trim();

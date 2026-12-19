@@ -207,7 +207,7 @@ export function TailorWorkspace({
           entryVersionId: action.versionId,
           bulletIndex: action.bulletIndex,
         },
-        { entries: [{ ...entry.facts, ...version.content }] },
+        { entries: [{ ...version.content }] },
         `针对${jobTitle}岗位重新改写这条经历。目标：${action.reason}。只使用原文已有事实与数据，不得虚构。`
       );
       const suggestion = getSuggestedBullet(result.suggested, action);
@@ -391,7 +391,8 @@ export function TailorWorkspace({
                 {selectableActions.length ? <div className="space-y-3">{selectableActions.map((action) => {
                   const checked = selected.actionIds.includes(action.id);
                   const entry = "entryId" in action ? store.entrySections[action.sectionId].entries[action.entryId] : null;
-                  const label = entry ? ("company" in entry.facts ? entry.facts.company : entry.facts.name) : "";
+                  const activeContent = (entry?.versions.find((v) => v.id === entry.activeVersionId) ?? entry?.versions[0])?.content;
+                  const label = activeContent ? ("company" in activeContent ? activeContent.company : activeContent.name) : "";
                   const isRewrite = action.type === "rewrite_entry_bullet" || action.type === "rewrite_education_bullet";
                   const title = action.type === "set_entry_enabled"
                     ? `${action.enabled ? "启用" : "隐藏"}经历「${label || "未命名经历"}」`

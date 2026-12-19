@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Link2, Check, FileDown, Plus } from "lucide-react";
@@ -370,33 +370,6 @@ export function HeroMockup() {
   const sceneIdx = Math.floor(t / SCENE_TICKS) % SCENES.length;
   const sceneT = t % SCENE_TICKS;
 
-  /* tilt-and-settle on every scene change — via WAAPI so the tablet DOM is
-     never remounted (keyed remount caused the rotation jank) */
-  const tiltRef = useRef<HTMLDivElement>(null);
-  const prevScene = useRef(0);
-  useEffect(() => {
-    if (prevScene.current === sceneIdx) return;
-    const prev = prevScene.current;
-    prevScene.current = sceneIdx;
-    const el = tiltRef.current;
-    if (!el || reduced.current) return;
-    /* direction follows navigation semantics: advancing turns one way,
-       jumping back turns the other — never arbitrary alternation */
-    const step = (sceneIdx - prev + SCENES.length) % SCENES.length;
-    const dir = step <= SCENES.length / 2 ? 1 : -1;
-    el.getAnimations().forEach((a) => a.cancel());
-    /* sine-sampled sweep: a real pendulum apex — velocity never flatlines
-       anywhere, unlike easing-function curves whose slow ends read as
-       hesitation. linear easing since the sine shape is in the keyframes */
-    const AMP = 13;
-    const frames = [];
-    for (let k = 0; k <= 10; k++) {
-      const p = k / 10;
-      const s = Math.sin(Math.PI * p);
-      frames.push({ transform: `rotateY(${(dir * AMP * s).toFixed(2)}deg) rotateX(${(2 * s).toFixed(2)}deg)`, offset: p });
-    }
-    el.animate(frames, { duration: 900, easing: "linear", fill: "both" });
-  }, [sceneIdx]);
 
   const jump = (i: number) => {
     const cycleLen = SCENE_TICKS * SCENES.length;
@@ -412,8 +385,6 @@ export function HeroMockup() {
       <div className="hero-device-enter" style={{ transformStyle: "preserve-3d" }}>
       {/* constant gentle sway so the device never feels frozen */}
       <div className="hero-sway">
-      {/* per-scene tilt-and-settle: animated via WAAPI, no remount */}
-      <div ref={tiltRef} className="hero-tilt">
       {/* tablet: height driven by viewport so the first screen always fits */}
       <div className="relative mx-auto w-fit rounded-[36px] bg-[#171322] p-[10px] shadow-[0_40px_100px_rgba(42,29,94,0.28),inset_0_1px_1px_rgba(255,255,255,0.15)] sm:rounded-[44px] sm:p-[12px]">
         {/* camera dot */}
@@ -425,7 +396,6 @@ export function HeroMockup() {
               className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 i === sceneIdx ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"
               }`}
-              style={{ transitionDelay: "180ms" }}
             >
               {s.id === "library" && <LibraryScene />}
               {s.id === "phrasing" && <PhrasingScene sceneT={sceneT} />}
@@ -434,7 +404,6 @@ export function HeroMockup() {
             </div>
           ))}
         </div>
-      </div>
       </div>
       </div>
       </div>

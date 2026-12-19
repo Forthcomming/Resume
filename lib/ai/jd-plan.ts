@@ -49,7 +49,7 @@ export function sanitizeJdAdaptationPlan(raw: unknown, context: { title: string;
       const entry = context.versionStore.entrySections[id].entries[entryId]; const version = entry?.versions.find((v) => v.id === versionId); const bulletIndex = index(value.bulletIndex);
       const actual = bulletIndex === undefined ? null : version?.content.bullets[bulletIndex];
       if (!entry || !version || !actual) continue;
-      evidence.push({ id: `evidence-${evidence.length + 1}`, source: "entry", requirementId, sectionId: id, entryId, entryVersionId: versionId, entryLabel: entryLabel(id, entry.facts as Row), versionName: version.name, bulletIndex: bulletIndex as number, text: actual, reason: text(value.reason) || "该经历与岗位要求相关。", isActive: entry.activeVersionId === versionId, isEnabled: entry.enabled });
+      evidence.push({ id: `evidence-${evidence.length + 1}`, source: "entry", requirementId, sectionId: id, entryId, entryVersionId: versionId, entryLabel: entryLabel(id, version.content as unknown as Row), versionName: version.name, bulletIndex: bulletIndex as number, text: actual, reason: text(value.reason) || "该经历与岗位要求相关。", isActive: entry.activeVersionId === versionId, isEnabled: entry.enabled });
       continue;
     }
     if (!STANDARD_IDS.includes(sectionId as StandardSectionId)) continue;
@@ -83,7 +83,7 @@ export function sanitizeJdAdaptationPlan(raw: unknown, context: { title: string;
 
 function compactStore(store: SectionSubVersionsStore): unknown {
   return {
-    entrySections: ENTRY_IDS.map((sectionId) => ({ sectionId, entries: store.entrySections[sectionId].order.map((entryId) => { const entry = store.entrySections[sectionId].entries[entryId]; return { entryId, enabled: entry.enabled, facts: entry.facts, activeVersionId: entry.activeVersionId, versions: entry.versions.map((version) => ({ entryVersionId: version.id, versionName: version.name, content: version.content })) }; }) })),
+    entrySections: ENTRY_IDS.map((sectionId) => ({ sectionId, entries: store.entrySections[sectionId].order.map((entryId) => { const entry = store.entrySections[sectionId].entries[entryId]; return { entryId, enabled: entry.enabled, activeVersionId: entry.activeVersionId, versions: entry.versions.map((version) => ({ entryVersionId: version.id, versionName: version.name, content: version.content })) }; }) })),
     sections: STANDARD_IDS.map((sectionId) => ({ sectionId, activeVersionId: store.sections[sectionId].activeVersionId, versions: store.sections[sectionId].versions.map((version) => ({ versionId: version.id, versionName: version.name, content: version.content })) })),
   };
 }

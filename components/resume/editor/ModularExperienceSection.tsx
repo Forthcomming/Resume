@@ -14,6 +14,7 @@ import type { SharedSectionLibrary } from "@/lib/resume/shared-library";
 import type { DateDisplayFormat } from "@/lib/resume/date-display";
 import { unlinkedPhrasingName } from "@/lib/resume/phrasing-usage";
 import { deleteLocalSharedEntryVersion } from "@/lib/resume/shared-library-storage";
+import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
 import {
   addEntryModule,
   addEntryVersion,
@@ -25,14 +26,9 @@ import {
   setActiveEntryVersion,
   setEntryEnabled,
   updateActiveEntryVersionContent,
-  updateEntryFacts,
   type EntrySectionId,
-  type ProjectEntryFacts,
-  type ProjectEntryVariant,
   type SectionSubVersion,
   type SectionSubVersionsStore,
-  type WorkEntryFacts,
-  type WorkEntryVariant,
 } from "@/lib/resume/versions";
 
 /** Removes the phrasing from the shared library first; false (with an explanation) when it is still in use. */
@@ -122,8 +118,8 @@ export function ModularExperienceSection({
           const key = entryExpandKey(sectionId, entryId);
           const expanded = expandedKey === key;
           const label = sectionId === "work"
-            ? ((entry.facts as WorkEntryFacts).company || `实习经历 ${index + 1}`)
-            : ((entry.facts as ProjectEntryFacts).name || `项目经历 ${index + 1}`);
+            ? ((active.content as WorkEntry).company || `实习经历 ${index + 1}`)
+            : ((active.content as ProjectEntry).name || `项目经历 ${index + 1}`);
           const names = entry.versions.map(({ name }) => name);
           const usageOf = (versionId: string) => usedElsewhere({ sectionId, entryId, versionId });
           const usedBy = usageOf(active.id);
@@ -134,7 +130,7 @@ export function ModularExperienceSection({
           };
           const addPhrasing = (name: string, message: string) => {
             const previous = active.id;
-            updateStore((value) => addEntryVersion(value, sectionId, entryId, name, { content: active.content as WorkEntryVariant | ProjectEntryVariant }));
+            updateStore((value) => addEntryVersion(value, sectionId, entryId, name, { content: active.content }));
             onToggleExpanded(key, true);
             onSwitched(message, () => updateStore((value) => setActiveEntryVersion(value, sectionId, entryId, previous)));
           };
@@ -227,11 +223,7 @@ export function ModularExperienceSection({
               {expanded ? (
                 <div id={`entry-body-${entryId}`} className="mt-3 border-t border-ink-soft/10 pt-3">
                   <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {entry.versions.length > 1 ? (
-                      <p className="min-w-0 flex-1 text-[11px] text-ink-muted">{sectionId === "work" ? "公司、地点、时间" : "项目名称、时间、链接"}在所有写法间共用，改了每种写法都会变；标「仅当前写法」的内容只改写法「{active.name}」。</p>
-                    ) : (
-                      <span className="flex-1" />
-                    )}
+                    <span className="flex-1" />
                     {usedBy.length === 0 && entry.versions.length === 1 ? (
                       <button
                         type="button"
@@ -247,9 +239,9 @@ export function ModularExperienceSection({
                     ) : null}
                   </div>
                   {sectionId === "work" ? (
-                    <WorkFields facts={entry.facts as WorkEntryFacts} variant={active.content as WorkEntryVariant} onFacts={(facts) => updateStore((value) => updateEntryFacts(value, "work", entryId, facts))} onVariant={(variant) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, variant))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
+                    <WorkFields entry={active.content as WorkEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, next))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
                   ) : (
-                    <ProjectFields facts={entry.facts as ProjectEntryFacts} variant={active.content as ProjectEntryVariant} onFacts={(facts) => updateStore((value) => updateEntryFacts(value, "project", entryId, facts))} onVariant={(variant) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, variant))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
+                    <ProjectFields entry={active.content as ProjectEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, next))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
                   )}
                   <div className="mt-4 flex justify-end">
                     <button type="button" onClick={() => { if (window.confirm(`确定将「${label}」从当前简历移除？这段经历仍保留在「我的经历」里，可随时再添加。`)) updateStore((value) => deleteEntryModule(value, sectionId, entryId)); }} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] text-ink-muted hover:bg-red-50 hover:text-red-600"><Trash2 size={12} />从当前简历移除</button>
@@ -270,10 +262,10 @@ export function ModularExperienceSection({
   );
 }
 
-function WorkFields({ facts, variant, onFacts, onVariant, dateDisplayFormat, onDateDisplayFormatChange }: { facts: WorkEntryFacts; variant: WorkEntryVariant; onFacts: (value: WorkEntryFacts) => void; onVariant: (value: WorkEntryVariant) => void; dateDisplayFormat: DateDisplayFormat; onDateDisplayFormatChange: (value: DateDisplayFormat) => void }) {
-  return <><div className="grid grid-cols-2 gap-3"><TextField label="公司" value={facts.company} onChange={(company) => onFacts({ ...facts, company })} /><TextField label="职位（仅当前写法）" value={variant.title} onChange={(title) => onVariant({ ...variant, title })} /><TextField label="工作地点" value={facts.location} onChange={(location) => onFacts({ ...facts, location })} /><div className="col-span-2"><DateRangeField startDate={facts.startDate} endDate={facts.endDate} onChange={(startDate, endDate) => onFacts({ ...facts, startDate, endDate })} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} /></div></div><div className="mt-3"><SummaryField label="总结句（仅当前写法）" value={variant.summary ?? ""} onChange={(summary) => onVariant({ ...variant, summary })} /></div><div className="mt-3"><BulletList label="工作内容（仅当前写法）" bullets={variant.bullets} onChange={(bullets) => onVariant({ ...variant, bullets })} /></div></>;
+function WorkFields({ entry, onChange, dateDisplayFormat, onDateDisplayFormatChange }: { entry: WorkEntry; onChange: (value: WorkEntry) => void; dateDisplayFormat: DateDisplayFormat; onDateDisplayFormatChange: (value: DateDisplayFormat) => void }) {
+  return <><div className="grid grid-cols-2 gap-3"><TextField label="公司" value={entry.company} onChange={(company) => onChange({ ...entry, company })} /><TextField label="职位" value={entry.title} onChange={(title) => onChange({ ...entry, title })} /><TextField label="工作地点" value={entry.location} onChange={(location) => onChange({ ...entry, location })} /><div className="col-span-2"><DateRangeField startDate={entry.startDate} endDate={entry.endDate} onChange={(startDate, endDate) => onChange({ ...entry, startDate, endDate })} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} /></div></div><div className="mt-3"><SummaryField label="总结句" value={entry.summary ?? ""} onChange={(summary) => onChange({ ...entry, summary })} /></div><div className="mt-3"><BulletList label="工作内容" bullets={entry.bullets} onChange={(bullets) => onChange({ ...entry, bullets })} /></div></>;
 }
 
-function ProjectFields({ facts, variant, onFacts, onVariant, dateDisplayFormat, onDateDisplayFormatChange }: { facts: ProjectEntryFacts; variant: ProjectEntryVariant; onFacts: (value: ProjectEntryFacts) => void; onVariant: (value: ProjectEntryVariant) => void; dateDisplayFormat: DateDisplayFormat; onDateDisplayFormatChange: (value: DateDisplayFormat) => void }) {
-  return <><div className="grid grid-cols-2 gap-3"><TextField label="项目名称" value={facts.name} onChange={(name) => onFacts({ ...facts, name })} /><TextField label="角色（仅当前写法）" value={variant.role} onChange={(role) => onVariant({ ...variant, role })} /><div className="col-span-2"><DateRangeField startDate={facts.startDate} endDate={facts.endDate} onChange={(startDate, endDate) => onFacts({ ...facts, startDate, endDate })} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} /></div><div className="col-span-2"><TextField label="链接" value={facts.link} onChange={(link) => onFacts({ ...facts, link })} /></div></div><div className="mt-3"><TagInput label="技术栈（仅当前写法）" tags={variant.techStack} onChange={(techStack) => onVariant({ ...variant, techStack })} /></div><div className="mt-3"><SummaryField label="总结句（仅当前写法）" value={variant.summary ?? ""} onChange={(summary) => onVariant({ ...variant, summary })} /></div><div className="mt-3"><BulletList label="项目描述（仅当前写法）" bullets={variant.bullets} onChange={(bullets) => onVariant({ ...variant, bullets })} /></div></>;
+function ProjectFields({ entry, onChange, dateDisplayFormat, onDateDisplayFormatChange }: { entry: ProjectEntry; onChange: (value: ProjectEntry) => void; dateDisplayFormat: DateDisplayFormat; onDateDisplayFormatChange: (value: DateDisplayFormat) => void }) {
+  return <><div className="grid grid-cols-2 gap-3"><TextField label="项目名称" value={entry.name} onChange={(name) => onChange({ ...entry, name })} /><TextField label="角色" value={entry.role} onChange={(role) => onChange({ ...entry, role })} /><div className="col-span-2"><DateRangeField startDate={entry.startDate} endDate={entry.endDate} onChange={(startDate, endDate) => onChange({ ...entry, startDate, endDate })} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} /></div><div className="col-span-2"><TextField label="链接" value={entry.link} onChange={(link) => onChange({ ...entry, link })} /></div></div><div className="mt-3"><TagInput label="技术栈" tags={entry.techStack} onChange={(techStack) => onChange({ ...entry, techStack })} /></div><div className="mt-3"><SummaryField label="总结句" value={entry.summary ?? ""} onChange={(summary) => onChange({ ...entry, summary })} /></div><div className="mt-3"><BulletList label="项目描述" bullets={entry.bullets} onChange={(bullets) => onChange({ ...entry, bullets })} /></div></>;
 }

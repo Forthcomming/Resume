@@ -16,10 +16,8 @@ import {
   getSectionDisplayTitle,
   updateActiveEntryVersionContent,
   updateActiveSectionContent,
-  type ProjectEntryVariant,
   type SectionId,
   type SectionSubVersionsStore,
-  type WorkEntryVariant,
 } from "@/lib/resume/versions";
 import type {
   AIEditAnswers,
@@ -101,7 +99,7 @@ export function useResumeAIEdit({
           (item) => item.id === target.entryVersionId
         );
         if (!entry || !version) return null;
-        return { entries: [{ ...entry.facts, ...version.content }] };
+        return { entries: [{ ...version.content }] };
       }
       return getEditSlice(
         {
@@ -223,10 +221,9 @@ export function useResumeAIEdit({
       if (!version) return;
 
       if (target.scope === "summary") {
-        const current = version.content as WorkEntryVariant | ProjectEntryVariant;
         updateStore((value) =>
           updateActiveEntryVersionContent(value, target.sectionId, target.entryId, {
-            ...current,
+            ...version.content,
             summary: String(row.summary ?? ""),
           })
         );
@@ -239,25 +236,21 @@ export function useResumeAIEdit({
       const currentSummary = String(
         (version.content as { summary?: string }).summary ?? ""
       );
-      const content =
+      const rewritten =
         target.sectionId === "work"
-          ? {
-              title: String(row.title ?? ""),
-              summary: String(row.summary ?? currentSummary),
-              bullets: Array.isArray(row.bullets)
-                ? row.bullets.map(String)
-                : [],
-            }
+          ? { title: String(row.title ?? "") }
           : {
               role: String(row.role ?? ""),
               techStack: Array.isArray(row.techStack)
                 ? row.techStack.map(String)
                 : [],
-              summary: String(row.summary ?? currentSummary),
-              bullets: Array.isArray(row.bullets)
-                ? row.bullets.map(String)
-                : [],
             };
+      const content = {
+        ...version.content,
+        ...rewritten,
+        summary: String(row.summary ?? currentSummary),
+        bullets: Array.isArray(row.bullets) ? row.bullets.map(String) : [],
+      };
       updateStore((value) =>
         updateActiveEntryVersionContent(
           value,
@@ -386,7 +379,7 @@ export function useResumeAIEdit({
       );
       originalContent =
         entry && version
-          ? { entries: [{ ...entry.facts, ...version.content }] }
+          ? { entries: [{ ...version.content }] }
           : "";
     } else if (originalContent === undefined) {
       originalContent = getEditSlice(
