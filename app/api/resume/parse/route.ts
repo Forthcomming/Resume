@@ -50,6 +50,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     console.error("[resume/parse] unexpected error", err);
-    return NextResponse.json({ error: "解析失败，请稍后重试" }, { status: 500 });
+    return NextResponse.json({ error: "识别失败，请稍后重试" }, { status: 500 });
   }
 }

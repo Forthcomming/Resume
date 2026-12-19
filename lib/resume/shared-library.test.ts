@@ -378,7 +378,7 @@ describe("removeSectionVersionFromLibrary / removeEntryVersionFromLibrary", () =
 
     expect(() =>
       removeSectionVersionFromLibrary(library, "summary", versionId, [assembly])
-    ).toThrow(/仍被简历启用/);
+    ).toThrow(/仍被简历使用/);
   });
 
   it("removes a non-active section version", () => {
@@ -428,7 +428,7 @@ describe("removeSectionVersionFromLibrary / removeEntryVersionFromLibrary", () =
       removeEntryVersionFromLibrary(library, "work", entryId, versionId, [
         assembly,
       ])
-    ).toThrow(/仍被简历启用/);
+    ).toThrow(/仍被简历使用/);
   });
 });
 

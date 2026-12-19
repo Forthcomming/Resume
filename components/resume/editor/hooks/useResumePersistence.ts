@@ -42,6 +42,8 @@ import {
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { SaveState } from "../EditorTopBar";
+import { isCloudSyncEnabled } from "@/lib/storage/mode";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 interface UseResumePersistenceOptions {
   id: string;
@@ -69,12 +71,13 @@ function isLocalNewer(
   return new Date(localUpdatedAt).getTime() > new Date(serverUpdatedAt).getTime();
 }
 
-function persistLocalDraft(resumeId: string, content: ResumeContent): void {
+function persistLocalDraft(resumeId: string, content: ResumeContent): boolean {
   try {
     saveLocalResumeContent(resumeId, content);
     touchLocalResumeUpdated(resumeId);
+    return true;
   } catch {
-    /* ignore quota errors */
+    return false;
   }
 }
 
@@ -90,7 +93,7 @@ function isEmptyProjectedStore(store: SectionSubVersionsStore): boolean {
 
 /** True when content has user-facing data beyond a blank template (e.g. parse import). */
 function contentHasSubstance(content: ResumeContent): boolean {
-  if (content.basic_info.name.trim()) return true;
+  if (Object.values(content.basic_info).some((value) => typeof value === "string" && value.trim())) return true;
   if (content.summary.text.trim()) return true;
   if (content.education.entries.length > 0) return true;
   if (content.skills.categories.length > 0) return true;
@@ -129,11 +132,41 @@ export function useResumePersistence({
 }: UseResumePersistenceOptions): UseResumePersistenceResult {
   const [store, setStore] = useState<SectionSubVersionsStore | null>(null);
   const [resumeTitle, setResumeTitle] = useState(title);
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [contentState, setContentState] = useState<SaveState>("local");
+  const [settledStore, setSettledStore] = useState<SectionSubVersionsStore | null>(null);
+  const [titleState, setTitleState] = useState<SaveState | null>(null);
+  const cloudConfigured = isCloudSyncEnabled() && isSupabaseConfigured;
+  const saveQueue = useRef(Promise.resolve());
+  const titleQueue = useRef(Promise.resolve());
   const skipNextSave = useRef(true);
   const initialized = useRef(false);
 
   useEffect(() => setResumeTitle(title), [title]);
+
+  const saveNow = useCallback((nextStore: SectionSubVersionsStore, content: ResumeContent) => {
+    setContentState("saving");
+    const queued = saveQueue.current.then(async () => {
+      let savedLocally = false;
+      try {
+        persistLocalStoreToLibraryAndAssembly(id, nextStore);
+        savedLocally = persistLocalDraft(id, content);
+      } catch {
+        // Cloud saving can still succeed if browser storage is unavailable.
+      }
+      let state: SaveState = savedLocally ? "error" : "unsaved";
+      try {
+        const result = await saveResumeWorkspaceAction(id, content, nextStore);
+        if (result.ok) state = "saved";
+        else if (!result.configured && savedLocally) state = "local";
+      } catch {
+        // Keep the status based on whether the local copy was written.
+      }
+      setSettledStore(nextStore);
+      setContentState(state);
+    });
+    saveQueue.current = queued;
+    return queued;
+  }, [id]);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -159,11 +192,7 @@ export function useResumePersistence({
       isLocalNewer(localUpdatedAt, serverUpdatedAt)
     ) {
       setStore(localStore);
-      void saveResumeWorkspaceAction(
-        id,
-        composeFromSectionSubVersions(localStore),
-        localStore
-      );
+      void saveNow(localStore, composeFromSectionSubVersions(localStore));
       return;
     }
     if (initialVersionStore) {
@@ -175,88 +204,45 @@ export function useResumePersistence({
       ) {
         const next = initSectionSubVersionsStore(initialContent);
         setStore(next);
-        persistLocalStoreToLibraryAndAssembly(id, next);
-        void saveResumeWorkspaceAction(
-          id,
-          composeFromSectionSubVersions(next),
-          next
-        );
+        void saveNow(next, composeFromSectionSubVersions(next));
         return;
       }
       setStore(initialVersionStore);
       persistLocalStoreToLibraryAndAssembly(id, initialVersionStore);
+      setSettledStore(initialVersionStore);
+      setContentState(serverUpdatedAt ? "saved" : "local");
       return;
     }
+    // Imports saved as flat content may already have a blank assembly from an
+    // earlier visit. Recover only if there are no attached versions to preserve.
+    if ((!localStore || isEmptyProjectedStore(localStore)) && contentHasSubstance(baseContent)) {
+      const next = initSectionSubVersionsStore(baseContent);
+      persistLocalStoreToLibraryAndAssembly(id, next);
+      setStore(next);
+      if (initialContent) void saveNow(next, baseContent);
+      else setSettledStore(next);
+      return;
+    }
+
     if (localStore) {
       setStore(localStore);
-      if (serverUpdatedAt !== null || initialContent) {
-        void saveResumeWorkspaceAction(
-          id,
-          composeFromSectionSubVersions(localStore),
-          localStore
-        );
-      }
+      if (serverUpdatedAt !== null || initialContent) void saveNow(localStore, composeFromSectionSubVersions(localStore));
+      else setSettledStore(localStore);
       return;
     }
 
-    // No assembly and no legacy: blank projection (new resume).
-    // Do not pull existing library entries into assembly.order.
-    // Import without assembly still seeds from content.
-    if (initialContent && contentHasSubstance(initialContent)) {
-      const next = initSectionSubVersionsStore(baseContent);
-      setStore(next);
-      persistLocalStoreToLibraryAndAssembly(id, next);
-      void saveResumeWorkspaceAction(
-        id,
-        composeFromSectionSubVersions(next),
-        next
-      );
-      return;
-    }
-
+    // New blank resumes start without any shared entries attached.
     const emptyAssembly = emptyResumeAssemblyConfig();
     saveResumeAssemblyConfig(id, emptyAssembly);
-    setStore(projectStoreFromLibraryAndAssembly(library, emptyAssembly));
-  }, [id, initialContent, initialVersionStore, serverUpdatedAt]);
+    const next = projectStoreFromLibraryAndAssembly(library, emptyAssembly);
+    setStore(next);
+    setSettledStore(next);
+  }, [id, initialContent, initialVersionStore, serverUpdatedAt, saveNow]);
 
   const composedContent = useMemo(
     () => (store ? composeFromSectionSubVersions(store) : emptyResumeContent()),
     [store]
   );
-
-  const saveNow = useCallback(
-    async (nextStore: SectionSubVersionsStore, content: ResumeContent) => {
-      setSaveState("saving");
-      persistLocalStoreToLibraryAndAssembly(id, nextStore);
-      try {
-        const result = await saveResumeWorkspaceAction(id, content, nextStore);
-        if (!result.configured) {
-          persistLocalDraft(id, content);
-          setSaveState("saved");
-          return;
-        }
-        if (!result.ok) {
-          persistLocalDraft(id, content);
-          setSaveState("error");
-          return;
-        }
-        try {
-          touchLocalResumeUpdated(id);
-        } catch {
-          /* ignore quota errors */
-        }
-        setSaveState("saved");
-      } catch {
-        persistLocalDraft(id, content);
-        setSaveState("error");
-      }
-    },
-    [id]
-  );
-
-  const retrySave = useCallback(() => {
-    if (store) void saveNow(store, composedContent);
-  }, [store, composedContent, saveNow]);
 
   useEffect(() => {
     if (!store) return;
@@ -273,22 +259,43 @@ export function useResumePersistence({
   const updateResumeTitle = useCallback(
     async (nextTitle: string) => {
       setResumeTitle(nextTitle);
+      setTitleState("saving");
+      let savedLocally = false;
       try {
         upsertLocalResume({ id, title: nextTitle });
+        savedLocally = true;
       } catch {
-        /* ignore quota errors */
+        // Cloud saving can still succeed if browser storage is unavailable.
       }
-      const result = await updateResumeTitleAction(id, nextTitle);
-      if (!result.configured) {
+      const queued = titleQueue.current.then(async () => {
+        let state: SaveState = savedLocally ? "error" : "unsaved";
         try {
-          touchLocalResumeUpdated(id);
+          const result = await updateResumeTitleAction(id, nextTitle);
+          if (result.ok) state = "saved";
+          else if (!result.configured && savedLocally) state = "local";
         } catch {
-          /* ignore quota errors */
+          // Keep the status based on whether the local copy was written.
         }
-      }
+        if (titleQueue.current === queued) setTitleState(state);
+      });
+      titleQueue.current = queued;
+      await queued;
     },
     [id]
   );
+
+  const retrySave = useCallback(() => {
+    if (store && contentState !== "saved") void saveNow(store, composedContent);
+    if (titleState === "error" || titleState === "unsaved") void updateResumeTitle(resumeTitle);
+  }, [store, contentState, saveNow, composedContent, titleState, updateResumeTitle, resumeTitle]);
+
+  const currentContentState = settledStore === store ? contentState : "saving";
+  const states = [currentContentState, titleState];
+  const saveState: SaveState = states.includes("saving") ? "saving"
+    : states.includes("unsaved") ? "unsaved"
+    : states.includes("error") ? "error"
+    : cloudConfigured && currentContentState === "saved" && titleState !== "local" ? "saved"
+    : "local";
 
   return {
     store,

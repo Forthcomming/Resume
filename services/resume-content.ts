@@ -116,12 +116,14 @@ export async function saveResumeContent(
   const supabase = await getSupabaseServerClient();
   if (!supabase) return false;
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("resumes")
     .update({ content })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
 
-  return !error;
+  return !error && data?.id === id;
 }
 
 /**
@@ -143,22 +145,25 @@ export async function saveResumeWorkspace(
   const sanitizedAssembly =
     parseResumeAssemblyConfig(assembly) ?? emptyResumeAssemblyConfig();
   const incomingLibrary = parseSharedSectionLibrary(library);
-  const existing = (await getSectionLibrary()) ?? emptySharedSectionLibrary();
+  const existing = await getSectionLibrary();
+  if (!existing) return false;
   const merged = mergeSharedLibraryPreferIncoming(existing, incomingLibrary);
 
-  // Best-effort library upsert so assembly/content still save before migration.
   if (!(await upsertSectionLibrary(merged))) {
     console.error("[resume-content] section library upsert failed");
+    return false;
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("resumes")
     .update({
       content,
       version_store: sanitizedAssembly,
       section_order: sanitizedAssembly.sectionOrder,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
 
-  return !error;
+  return !error && data?.id === id;
 }

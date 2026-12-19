@@ -186,8 +186,11 @@ function BasicInfoForm({
         </div>
       </BasicInfoGroup>
 
-      <BasicInfoGroup title="其他信息">
-        <div className="grid grid-cols-4 gap-3">
+      <details className="group rounded-2xl border border-ink-soft/10 bg-fog-soft/25 p-4">
+        <summary className="cursor-pointer rounded text-[13px] font-semibold text-ink">
+          其他个人信息 <span className="font-normal text-ink-muted">（选填）</span>
+        </summary>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <TextField
             label="性别"
             value={value.gender}
@@ -237,7 +240,7 @@ function BasicInfoForm({
             placeholder="北京"
           />
         </div>
-      </BasicInfoGroup>
+      </details>
     </div>
   );
 }

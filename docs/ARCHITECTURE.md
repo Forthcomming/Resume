@@ -25,7 +25,7 @@
 | 数据 | Postgres 表 `resumes` + RLS；可关云端回落 localStorage |
 | AI | DeepSeek Chat Completions；用户 BYOK（`x-deepseek-api-key`），可回落 `DEEPSEEK_API_KEY` |
 | 文件解析 | `mammoth`（DOCX）· `unpdf`（PDF）→ 文本再结构化 |
-| PDF | 浏览器 `html2canvas` + `jspdf`（非服务端 Puppeteer） |
+| PDF | 右侧 HTML 即时预览；后台 Chromium 将同一组 A4 页面生成可下载的文字版 PDF |
 | 状态 | React 本地 state + Supabase / localStorage（无 Zustand / SWR） |
 
 ## 3. 目录
@@ -70,6 +70,7 @@ docs/                      # PRD、设计系统、本架构
 |---|---|
 | `/` | Landing + 新建/上传入口 |
 | `/dashboard` | 简历卡片列表 |
+| `/experiences` | 经历库，查看导入的工作和项目，记录经历与补充要点 |
 | `/resume/[id]` | 编辑器 |
 | `/resume/[id]/tailor` | 生成 JD 适配方案并创建定制副本 |
 | `/settings` | API Key |
@@ -78,6 +79,7 @@ docs/                      # PRD、设计系统、本架构
 
 - 顶栏：标题、保存状态、导出
 - 主区：板块表单 + 预览
+- 写法：行上只显示当前写法的下拉切换气泡（多写法或被共用时才出现）；新建/改名/复制/删除统一收进「管理写法」弹窗；共用写法在折叠态常驻「共用 · 同步 N 份」徽章，展开态给出同步警告
 - AI：行内指令 / Modal + Diff（`AIInlinePrompt`、`AIModal`、`AIDiffView`）
 - 底栏：`JDTailorEntry`，使用当前已保存简历作为母版进入独立适配页
 
@@ -100,6 +102,7 @@ docs/                      # PRD、设计系统、本架构
 账号级**素材柜**（`SharedSectionLibrary`）存各板块/经历的文案子版本；每份简历只持久化**组装配置**（`ResumeAssemblyConfig`：`activeVersionId`、经历 `enabled`/`order`、`sectionOrder` 等）。编辑器仍操作投影视图 `SectionSubVersionsStore`（`lib/resume/versions.ts`），保存时拆分写入 library + assembly。详见 `docs/superpowers/specs/2026-11-03-shared-section-versions-design.md`。
 
 - 工作、项目：稳定经历 ID；facts 共享，表达版本在素材柜；每份简历各自记住启用版本与经历开关
+- 编辑器可以从经历库引用工作和项目；只选部分要点时生成新的文案版本。移除当前简历中的引用后，经历仍保留在库中。
 - 其他板块：素材柜 `versions[]`，简历侧只存 `activeVersionId`
 - 新建简历空白 assembly，不自动挂入素材柜已有内容；JD 定制改写落成新子版本且只在该副本启用
 - 删除素材柜版本：若任一简历仍启用该 id 则阻止，须先切换启用
@@ -124,7 +127,9 @@ docs/                      # PRD、设计系统、本架构
 
 ## 8. 导出
 
-预览 DOM → `lib/resume/export-pdf.ts`（html2canvas + jsPDF）。模板为编辑器内单栏预览，无服务端渲染队列。
+编辑区右侧即时排版为 A4 页面。点击「下载 PDF」后，编辑器把预览页和样式发送给本应用的导出接口，接口用 Chromium 生成文字版 PDF 并直接返回文件。导出接口不保存简历，渲染时只读取项目的字体和页面内嵌图片。
+
+运行 Next.js 的主机需安装 Chrome 或 Chromium。常用安装路径会自动识别，也可用 `RESUME_CHROMIUM_PATH` 指定可执行文件。
 
 ## 9. 测试与构建
 
@@ -137,7 +142,7 @@ docs/                      # PRD、设计系统、本架构
 以下出现在旧文档或 PRD 中，**当前仓库未使用**：
 
 - Zustand、SWR / React Query
-- Anthropic Claude、Puppeteer 服务端 PDF
+- Anthropic Claude
 - 邮箱密码登录、独立 `store/`、`lib/export/`
 - `POST /api/advantage`、`POST /api/export`
 - 多表 sections / section_versions / export_schemes（现为单表 jsonb）

@@ -17,8 +17,7 @@ export function EnsureAnonymousSession() {
     ran.current = true;
 
     void (async () => {
-      const userId = await bootstrapCloudSession();
-      if (userId) router.refresh();
+      if (await bootstrapCloudSession()) router.refresh();
     })();
   }, [router]);
 

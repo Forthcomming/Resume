@@ -1,0 +1,81 @@
+import { ArrowRight } from "lucide-react";
+
+const PHRASINGS = ["产品向", "运营向", "数据向"] as const;
+const RESUMES = [
+  { name: "腾讯 · 产品策划", picks: [true, false, true] },
+  { name: "字节 · 产品运营", picks: [false, true, true] },
+] as const;
+
+/** The core idea, as a diagram: experiences are assets, resumes are assemblies. */
+export function InsightSection() {
+  return (
+    <section className="px-6 py-16 md:py-24">
+      <div data-reveal className="mx-auto max-w-content rounded-[28px] bg-landing-dark px-8 py-14 shadow-[0_32px_80px_rgba(42,29,94,0.3)] md:px-14 md:py-16">
+        <p className="text-center text-[12px] font-semibold uppercase tracking-[0.2em] text-[#B8AEF0]">
+          洞察
+        </p>
+        <h2 className="mx-auto mt-3 max-w-2xl text-center text-[26px] font-bold leading-snug tracking-tight text-white md:text-[34px]">
+          经历是资产,简历是组合。
+        </h2>
+        <p className="mx-auto mt-4 max-w-xl text-center text-[14px] leading-relaxed text-[#B8AEF0]">
+          经历只需维护一份,每段可以写好几种写法;每份简历不存内容,只记录「选了哪些经历、各用哪种写法」。
+        </p>
+
+        {/* diagram */}
+        <div className="mx-auto mt-12 flex max-w-3xl flex-col items-center gap-6 md:flex-row md:items-stretch md:gap-5">
+          {/* asset side */}
+          <div className="flex-1 rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">经历库 · 只有一份</p>
+            <div className="mt-3.5 rounded-xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
+              <p className="text-[13px] font-semibold text-white">字节跳动 · 产品运营实习</p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {PHRASINGS.map((p, i) => (
+                  <span
+                    key={p}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                      i === 0 ? "bg-signal text-white" : "bg-white/10 text-[#B8AEF0]"
+                    }`}
+                  >
+                    {p}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-2.5 text-[11px] leading-relaxed text-[#8f86b8]">
+                改一处,所有用到它的简历同步更新
+              </p>
+            </div>
+            <div className="mt-2.5 rounded-xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07]">
+              <p className="text-[13px] font-medium text-white/70">腾讯 · 产品策划实习</p>
+            </div>
+          </div>
+
+          {/* arrow */}
+          <div className="flex items-center justify-center md:flex-col">
+            <span className="flex h-10 w-10 rotate-90 items-center justify-center rounded-full bg-signal text-white shadow-[0_8px_24px_rgba(124,92,252,0.5)] md:rotate-0">
+              <ArrowRight size={17} strokeWidth={2.5} />
+            </span>
+          </div>
+
+          {/* assembly side */}
+          <div className="flex-1 space-y-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">每份简历 · 只是一种组合</p>
+            {RESUMES.map((r) => (
+              <div key={r.name} className="flex items-center justify-between rounded-xl bg-white/[0.06] px-4 py-3.5 ring-1 ring-white/10">
+                <div>
+                  <p className="text-[13px] font-semibold text-white">{r.name}</p>
+                  <p className="mt-0.5 text-[10.5px] text-[#8f86b8]">
+                    字节实习选了{r.picks[0] ? "「产品向」" : r.picks[1] ? "「运营向」" : "「数据向」"}写法
+                  </p>
+                </div>
+                <span className="rounded-full bg-signal/20 px-2.5 py-1 text-[10.5px] font-medium text-[#CBBFFF]">可导出</span>
+              </div>
+            ))}
+            <p className="pt-1 text-[11px] leading-relaxed text-[#8f86b8]">
+              两份简历互不干扰,却共享同一份经历——这就是「各取所需」。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

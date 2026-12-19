@@ -12,13 +12,14 @@ import clsx from "clsx";
 import {
   editableHtmlToMarkdown,
   markdownToEditableHtml,
+  unwrapSoftWrappedNewlines,
 } from "@/lib/resume/inline-bold";
 
 function richFieldClass(filled: boolean, multiline: boolean) {
   return clsx(
-    "w-full rounded-xl border bg-white px-3.5 text-[13px] text-ink caret-ink outline-none transition-colors focus:border-ink-soft/30 focus:ring-2 focus:ring-ink/5",
+    "w-full cursor-text rounded-lg border bg-white px-3 text-[13px] text-ink caret-ink outline-none transition-[border-color,box-shadow] focus:border-signal/60 focus:ring-[3px] focus:ring-signal/10",
     multiline ? "py-2.5 leading-relaxed" : "h-10 py-2 leading-6",
-    filled ? "border-ink-soft/25" : "border-ink-soft/10"
+    filled ? "border-[#D5D9DF]" : "border-line"
   );
 }
 
@@ -89,7 +90,9 @@ export function RichTextInput({
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const text = event.clipboardData.getData("text/plain");
-    const sanitized = multiline ? text : text.replace(/\s+/g, " ").trim();
+    const sanitized = multiline
+      ? unwrapSoftWrappedNewlines(text)
+      : text.replace(/\s+/g, " ").trim();
     document.execCommand("insertText", false, sanitized);
     emit();
   };

@@ -5,15 +5,15 @@ describe("resumeStyleCssVars", () => {
   it("uses a restrained 3:4 avatar size for preview and PDF", () => {
     const vars = resumeStyleCssVars();
 
-    expect(vars["--resume-avatar-w"]).toBe("3.6rem");
-    expect(vars["--resume-avatar-h"]).toBe("4.8rem");
+    expect(vars["--resume-avatar-w"]).toBe("4.35rem");
+    expect(vars["--resume-avatar-h"]).toBe("5.8rem");
   });
 
-  it("uses Outfit for Latin text and Noto Sans SC for Chinese text", () => {
+  it("puts Noto first so CJK metrics match PDF rasterization", () => {
     const vars = resumeStyleCssVars();
 
     expect(vars["--resume-font-family"]).toBe(
-      "var(--font-outfit), var(--font-noto), system-ui, sans-serif"
+      "var(--font-noto), var(--font-outfit), system-ui, sans-serif"
     );
   });
 });

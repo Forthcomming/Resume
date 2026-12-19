@@ -39,7 +39,7 @@ export function buildTailoredWorkspace(input: {
     currentFingerprint !== input.expectedFingerprint ||
     currentFingerprint !== input.plan.sourceFingerprint
   ) {
-    throw new Error("母版内容已更新，请重新生成适配方案");
+    throw new Error("原简历内容已更新，请重新生成适配方案");
   }
 
   const selectedIds = new Set(input.selected.actionIds);

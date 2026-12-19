@@ -24,10 +24,10 @@ export function JDTailorEntry({
           <Sparkles size={16} strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-ink">按 JD 生成定制版</p>
+          <p className="text-[13px] font-semibold text-ink">为另一个岗位做一版</p>
         </div>
 
-        {saveState === "error" ? (
+        {saveState === "error" || saveState === "unsaved" ? (
           <button
             type="button"
             onClick={onRetrySave}
@@ -39,14 +39,14 @@ export function JDTailorEntry({
         ) : saveState === "saving" ? (
           <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-fog-soft px-3.5 py-2 text-[12px] font-medium text-ink-muted">
             <Loader2 size={13} className="animate-spin" />
-            保存母版中
+            正在保存简历
           </span>
         ) : (
           <Link
             href={href}
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12px] font-medium text-white transition hover:bg-[#26384a] active:scale-[0.98]"
           >
-            生成适配方案
+            填写岗位描述
             <ArrowRight size={13} />
           </Link>
         )}

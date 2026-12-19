@@ -108,19 +108,19 @@ interface LegacyVersionStore {
 export const SECTION_IDS: SectionId[] = [
   "basic_info",
   "summary",
-  "work",
   "education",
+  "work",
   "project",
   "skills",
 ];
 
 export const DEFAULT_SECTION_LABELS: Record<SectionId, string> = {
   basic_info: "基本信息",
-  summary: "个人简介",
-  work: "工作经历",
+  summary: "个人优势",
+  work: "实习经历",
   education: "教育经历",
   project: "项目经历",
-  skills: "技能",
+  skills: "技能特长",
 };
 
 function sanitizeSectionTitles(
@@ -200,7 +200,7 @@ function jsonClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function createSubVersion<T>(
+export function createSubVersion<T>(
   name: string,
   content: T,
   createdBy: SectionCreatedBy = "user",
@@ -361,24 +361,9 @@ export function defaultSectionOrder(): SectionId[] {
   return [...SECTION_IDS];
 }
 
-/** Every section id exactly once; preserve given order, append missing in default order. */
-export function sanitizeSectionOrder(order?: SectionId[]): SectionId[] {
-  const allowed = new Set<string>(SECTION_IDS);
-  const seen = new Set<SectionId>();
-  const next: SectionId[] = [];
-
-  for (const id of order ?? []) {
-    if (allowed.has(id) && !seen.has(id)) {
-      seen.add(id);
-      next.push(id);
-    }
-  }
-
-  for (const id of SECTION_IDS) {
-    if (!seen.has(id)) next.push(id);
-  }
-
-  return next;
+/** Fixed canonical order — the template structure is fixed, reordering is gone. */
+export function sanitizeSectionOrder(_order?: SectionId[]): SectionId[] {
+  return [...SECTION_IDS];
 }
 
 export function getSectionOrder(store: SectionSubVersionsStore): SectionId[] {
@@ -1045,7 +1030,7 @@ export function addEntryVersion(store: SectionSubVersionsStore, sectionId: Entry
   const entry = section.entries[entryId];
   if (!entry) return store;
   const active = entry.versions.find((version) => version.id === entry.activeVersionId) ?? entry.versions[0];
-  const version = createSubVersion(name.trim() || "新版本", options?.content ?? active.content, options?.createdBy ?? "user");
+  const version = createSubVersion(name.trim() || "新写法", options?.content ?? active.content, options?.createdBy ?? "user");
   return {
     ...store,
     entrySections: { ...store.entrySections, [sectionId]: { ...section, entries: { ...section.entries, [entryId]: { ...entry, activeVersionId: version.id, versions: [...entry.versions, version] } } } },
@@ -1063,7 +1048,7 @@ export function renameEntryVersion(store: SectionSubVersionsStore, sectionId: En
 export function duplicateEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, versionId: string): SectionSubVersionsStore {
   const entry = store.entrySections[sectionId].entries[entryId];
   const source = entry?.versions.find((version) => version.id === versionId);
-  return source ? addEntryVersion(store, sectionId, entryId, `${source.name} 副本`, { content: source.content }) : store;
+  return source ? addEntryVersion(store, sectionId, entryId, `${source.name}（复制）`, { content: source.content }) : store;
 }
 
 export function deleteEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, versionId: string): SectionSubVersionsStore {
@@ -1126,6 +1111,10 @@ export function updateActiveSectionContent(
   sectionContent: ResumeContent[SectionId]
 ): SectionSubVersionsStore {
   const bucket = store.sections[sectionId];
+  // Blank resumes start with no phrasing attached; the first edit creates one.
+  if (!bucket.versions.some((v) => v.id === bucket.activeVersionId)) {
+    return addSectionSubVersion(store, sectionId, "默认", { content: jsonClone(sectionContent) });
+  }
   return {
     ...store,
     sections: {
@@ -1160,7 +1149,7 @@ export function addSectionSubVersion(
   const content =
     options?.content ?? active?.content ?? emptyResumeContent()[sectionId];
   const version = createSubVersion(
-    name.trim() || "新版本",
+    name.trim() || "新写法",
     content,
     options?.createdBy ?? "user"
   );
@@ -1211,7 +1200,7 @@ export function duplicateSectionSubVersion(
   const source = bucket.versions.find((v) => v.id === versionId);
   if (!source) return store;
   const copy = createSubVersion(
-    name ?? `${source.name} 副本`,
+    name ?? `${source.name}（复制）`,
     source.content,
     "user"
   );

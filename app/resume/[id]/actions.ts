@@ -8,10 +8,13 @@ import {
   createResumeWorkspace,
   deleteResume,
   getResume,
+  listResumeAssembliesForCurrentUser,
   updateResumeTitle,
 } from "@/services/resumes";
+import type { ResumeUsageSource } from "@/lib/resume/phrasing-usage";
 import { getResumeWorkspace } from "@/services/resume-content";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isCloudSyncEnabled } from "@/lib/storage/mode";
 import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
 import {
   projectStoreFromLibraryAndAssembly,
@@ -24,11 +27,15 @@ import type {
   SelectedTailoringActions,
 } from "@/types/jd-tailoring";
 
+function isCloudSavingConfigured() {
+  return isCloudSyncEnabled() && isSupabaseConfigured;
+}
+
 export async function saveResumeContentAction(
   id: string,
   content: ResumeContent
 ): Promise<{ ok: boolean; configured: boolean }> {
-  if (!isSupabaseConfigured) {
+  if (!isCloudSavingConfigured()) {
     return { ok: false, configured: false };
   }
   const ok = await saveResumeContent(id, content);
@@ -41,7 +48,7 @@ export async function saveResumeWorkspaceAction(
   content: ResumeContent,
   versionStore: SectionSubVersionsStore
 ): Promise<{ ok: boolean; configured: boolean }> {
-  if (!isSupabaseConfigured) {
+  if (!isCloudSavingConfigured()) {
     return { ok: false, configured: false };
   }
   const { library, assembly } = splitStoreToLibraryAndAssembly(versionStore);
@@ -49,11 +56,16 @@ export async function saveResumeWorkspaceAction(
   return { ok, configured: true };
 }
 
+export async function listResumeUsageSourcesAction(): Promise<ResumeUsageSource[]> {
+  if (!isCloudSavingConfigured()) return [];
+  return listResumeAssembliesForCurrentUser();
+}
+
 export async function updateResumeTitleAction(
   id: string,
   title: string
 ): Promise<{ ok: boolean; configured: boolean }> {
-  if (!isSupabaseConfigured) {
+  if (!isCloudSavingConfigured()) {
     return { ok: false, configured: false };
   }
   const ok = await updateResumeTitle(id, title.trim());
@@ -63,7 +75,7 @@ export async function updateResumeTitleAction(
 export async function deleteResumeAction(
   id: string
 ): Promise<{ ok: boolean; configured: boolean }> {
-  if (!isSupabaseConfigured) {
+  if (!isCloudSavingConfigured()) {
     return { ok: false, configured: false };
   }
   const ok = await deleteResume(id);
@@ -81,7 +93,7 @@ export async function createTailoredResumeAction(input: {
   id?: string;
   error?: string;
 }> {
-  if (!isSupabaseConfigured) {
+  if (!isCloudSavingConfigured()) {
     return { ok: false, configured: false };
   }
 
@@ -100,7 +112,7 @@ export async function createTailoredResumeAction(input: {
     return {
       ok: false,
       configured: true,
-      error: "无法读取母版，请返回编辑器重试",
+      error: "无法读取简历内容，请返回编辑器重试",
     };
   }
 

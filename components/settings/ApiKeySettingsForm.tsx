@@ -52,7 +52,7 @@ export function ApiKeySettingsForm() {
           href="https://platform.deepseek.com/api_keys"
           target="_blank"
           rel="noreferrer"
-          className="text-landing-cta underline-offset-2 hover:underline"
+          className="text-signal underline-offset-2 hover:underline"
         >
           DeepSeek 开放平台
         </a>{" "}
@@ -83,7 +83,7 @@ export function ApiKeySettingsForm() {
             if (message) setMessage("");
           }}
           placeholder="sk-..."
-          className="glass-control mt-1.5 h-10 w-full rounded-xl px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-landing-cta/15"
+          className="glass-control mt-1.5 h-10 w-full rounded-xl px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/15"
         />
       </label>
 
@@ -95,7 +95,7 @@ export function ApiKeySettingsForm() {
         <button
           type="button"
           onClick={handleSave}
-          className="h-9 rounded-lg bg-landing-cta px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+          className="h-9 rounded-lg bg-signal px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
         >
           保存
         </button>

@@ -29,14 +29,12 @@ export function EnterSystemButton({
   const enterDashboard = async () => {
     setBusy(true);
     setOpen(false);
-    try {
-      await bootstrapCloudSession();
-      setEnteredCookie();
-      router.push("/dashboard");
-      router.refresh();
-    } catch {
-      setBusy(false);
-    }
+    // Navigate immediately; cloud bootstrap continues in the background and
+    // the dashboard's own EnsureAnonymousSession completes it if needed.
+    void bootstrapCloudSession().catch(() => undefined);
+    setEnteredCookie();
+    router.push("/dashboard");
+    router.refresh();
   };
 
   const handleClick = () => {

@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ResumeContent } from "@/lib/resume/content";
 import { A4_HEIGHT_CSS, A4_WIDTH_CSS } from "@/lib/resume/a4";
-import { calculateResumePageCount } from "@/lib/resume/pagination";
+import { paginateResumeLines, type ResumePageSlice } from "@/lib/resume/pagination";
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   formatDateRange,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/resume/date-display";
 import { resumeStyleCssVars } from "@/lib/resume/density";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
+import { ReferenceResumeContent } from "./ReferenceResumeContent";
 import type { SectionId } from "@/lib/resume/versions";
 import {
   DEFAULT_SECTION_LABELS,
@@ -32,6 +33,7 @@ function InlineBoldText({ text }: { text: string }) {
 }
 
 interface ResumePreviewProps {
+  referenceLayout?: boolean;
   title: string;
   content: ResumeContent;
   /** Full section order including basic_info. */
@@ -451,21 +453,21 @@ function BasicInfoHeader({
   const hasAvatar = Boolean(basic_info.avatar?.trim());
 
   return (
-    <header className="relative">
-      {hasAvatar ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={basic_info.avatar}
-          alt=""
-          className="absolute right-0 top-0 z-[1] h-[var(--resume-avatar-h)] w-[var(--resume-avatar-w)] object-cover"
-        />
-      ) : null}
-      <div>
+    <header className={hasAvatar ? "grid grid-cols-[var(--resume-avatar-w)_minmax(0,1fr)_var(--resume-avatar-w)] items-start gap-x-3" : undefined}>
+      <div className={hasAvatar ? "col-start-2 row-start-1 min-w-0" : undefined}>
         <h1 className="text-center text-[length:var(--resume-name-size)] font-bold leading-tight tracking-tight text-[#111]">
           <InlineBoldText text={basic_info.name || "你的姓名"} />
         </h1>
         <BasicInfoPreviewLines basic_info={basic_info} title={title} />
       </div>
+      {hasAvatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={basic_info.avatar}
+          alt=""
+          className="col-start-3 row-start-1 h-[var(--resume-avatar-h)] w-[var(--resume-avatar-w)] object-cover"
+        />
+      ) : null}
     </header>
   );
 }
@@ -517,6 +519,7 @@ function BodySection({
 }
 
 export function ResumePreview({
+  referenceLayout = false,
   title,
   content,
   sectionOrder,
@@ -525,8 +528,9 @@ export function ResumePreview({
 }: ResumePreviewProps) {
   const { basic_info } = content;
   const measureRef = useRef<HTMLDivElement>(null);
-  const [pageCount, setPageCount] = useState(1);
-  const [pageHeightPx, setPageHeightPx] = useState(0);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<ResumePageSlice[]>([]);
+  const [previewZoom, setPreviewZoom] = useState(1);
 
   const ordered = useMemo(() => {
     const seen = new Set<SectionId>();
@@ -543,17 +547,23 @@ export function ResumePreview({
     return next;
   }, [sectionOrder]);
 
-  const styleVars = resumeStyleCssVars();
+  const styleVars = referenceLayout ? {
+    ...resumeStyleCssVars(),
+    "--resume-pad-x": "10mm",
+    "--resume-pad-y": "22.82pt",
+    "--resume-font-family": '"Times New Roman", "KaiTi", "楷体", "STKaiti", var(--font-noto), serif',
+  } : resumeStyleCssVars();
 
   const sheetStyle = {
     fontFamily: "var(--resume-font-family)" as const,
     fontKerning: "normal" as const,
+    overflowWrap: "anywhere" as const,
     textRendering: "optimizeLegibility" as const,
     width: A4_WIDTH_CSS,
     ...styleVars,
   };
 
-  const body = (
+  const body = referenceLayout ? <ReferenceResumeContent content={content} dateDisplayFormat={dateDisplayFormat} /> : (
     <div className="flex flex-col gap-[var(--resume-section-gap)]">
       {ordered.map((sectionId) =>
         sectionId === "basic_info" ? (
@@ -584,26 +594,60 @@ export function ResumePreview({
       const probe = el.parentElement?.querySelector(
         "[data-a4-page-probe]"
       ) as HTMLElement | null;
-      const pageH = probe?.getBoundingClientRect().height || 1;
+      const pageH = probe?.getBoundingClientRect().height ?? 0;
+      if (!pageH || !el.offsetWidth) return;
       const rootRect = el.getBoundingClientRect();
       const visibleContent = el.firstElementChild as HTMLElement | null;
       const visibleContentBottom = visibleContent
         ? visibleContent.getBoundingClientRect().bottom - rootRect.top
         : el.scrollHeight;
-      setPageHeightPx(pageH);
-      setPageCount(calculateResumePageCount(visibleContentBottom, pageH));
+      const occupied: { top: number; bottom: number }[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim() || !node.parentElement) continue;
+        const lineHeight = parseFloat(getComputedStyle(node.parentElement).lineHeight);
+        range.selectNodeContents(node);
+        for (const rect of Array.from(range.getClientRects())) {
+          const center = rect.top + rect.height / 2 - rootRect.top;
+          const halfLine = Math.min(rect.height, lineHeight || rect.height) * 0.45;
+          occupied.push({ top: center - halfLine, bottom: center + halfLine });
+        }
+      }
+      for (const image of Array.from(el.querySelectorAll("img"))) {
+        const rect = image.getBoundingClientRect();
+        occupied.push({ top: rect.top - rootRect.top, bottom: rect.bottom - rootRect.top });
+      }
+      const inset = parseFloat(getComputedStyle(el).paddingTop) || 0;
+      setPages(paginateResumeLines(visibleContentBottom, pageH, inset, occupied));
     };
 
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ordered, content, title, sectionTitles, dateDisplayFormat]);
+  }, [ordered, content, title, sectionTitles, dateDisplayFormat, referenceLayout]);
+
+  useLayoutEffect(() => {
+    const preview = previewRef.current;
+    const sheet = measureRef.current;
+    if (!preview || !sheet) return;
+
+    const fitPreview = () => {
+      if (preview.clientWidth && sheet.offsetWidth) {
+        setPreviewZoom(Math.min(1, preview.clientWidth / sheet.offsetWidth));
+      }
+    };
+    fitPreview();
+    const observer = new ResizeObserver(fitPreview);
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="resume-print-wrapper relative flex flex-col items-center gap-6 py-8">
-      {/* Off-screen full document: measure + PDF export source. */}
-      <div className="pointer-events-none fixed -left-[200vw] top-0" aria-hidden>
+    <div ref={previewRef} className="resume-print-wrapper relative flex flex-col items-center gap-6 py-3 lg:py-8">
+      {/* Off-screen full document for measuring before slicing into pages. */}
+      <div className="no-print pointer-events-none fixed -left-[200vw] top-0" aria-hidden>
         <div
           data-a4-page-probe
           style={{ width: A4_WIDTH_CSS, height: A4_HEIGHT_CSS }}
@@ -618,26 +662,24 @@ export function ResumePreview({
         </div>
       </div>
 
-      {Array.from({ length: pageCount }, (_, pageIndex) => (
+      {pages.map(({ start, end, topInset }, pageIndex) => (
         <div
           key={pageIndex}
-          className="relative shrink-0 overflow-hidden rounded-[4px] bg-white shadow-[0_16px_48px_rgba(15,25,36,0.12),0_4px_12px_rgba(15,25,36,0.06)] ring-1 ring-white/80"
+          data-resume-print-page
+          className="relative shrink-0 overflow-hidden rounded-[3px] bg-white shadow-paper ring-1 ring-black/[0.04] [zoom:var(--resume-preview-zoom)] print:[zoom:1]"
           style={{
             width: A4_WIDTH_CSS,
             height: A4_HEIGHT_CSS,
-          }}
+            "--resume-preview-zoom": previewZoom,
+          } as CSSProperties}
         >
-          <div
-            className="px-[var(--resume-pad-x)] py-[var(--resume-pad-y)] text-[#111]"
-            style={{
-              ...sheetStyle,
-              transform:
-                pageHeightPx > 0
-                  ? `translateY(-${pageIndex * pageHeightPx}px)`
-                  : undefined,
-            }}
-          >
-            {body}
+          <div className="absolute inset-x-0 overflow-hidden" style={{ top: topInset, height: end - start }}>
+            <div
+              className="px-[var(--resume-pad-x)] py-[var(--resume-pad-y)] text-[#111]"
+              style={{ ...sheetStyle, transform: `translateY(-${start}px)` }}
+            >
+              {body}
+            </div>
           </div>
         </div>
       ))}

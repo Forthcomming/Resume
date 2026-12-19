@@ -8,11 +8,11 @@ import { RichTextInput } from "./RichTextInput";
 /** Shared chrome: always editable white; filled = stronger border + ink text. */
 export function fieldClass(filled: boolean, multiline = false) {
   return clsx(
-    "w-full rounded-xl border bg-white px-3.5 text-[13px] outline-none transition-colors focus:border-ink-soft/30 focus:text-ink focus:ring-2 focus:ring-ink/5",
+    "w-full rounded-lg border bg-white px-3 text-[13px] outline-none transition-[border-color,box-shadow] focus:border-signal/60 focus:text-ink focus:ring-[3px] focus:ring-signal/10",
     multiline ? "resize-y py-2.5 leading-relaxed" : "h-10",
     filled
-      ? "border-ink-soft/25 text-ink"
-      : "border-ink-soft/10 text-ink placeholder:text-ink-muted"
+      ? "border-[#D5D9DF] text-ink"
+      : "border-line text-ink placeholder:text-ink-muted"
   );
 }
 
@@ -288,13 +288,15 @@ export function BulletList({
       <div className="space-y-1.5">
         {bullets.map((b, i) => (
             <div key={i} className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-ink-muted">•</span>
+              <div className="flex items-start gap-2">
+                <span className="mt-2.5 text-ink-muted">•</span>
                 <div className="min-w-0 flex-1">
                   <RichTextInput
                     value={b}
                     onChange={(next) => update(i, next)}
                     placeholder="一条成就或职责描述"
+                    multiline
+                    rows={2}
                   />
                 </div>
                 {onToggleBulletAI && entryIndex !== undefined && sectionId && (
@@ -303,7 +305,7 @@ export function BulletList({
                     onClick={() => onToggleBulletAI(entryIndex, i)}
                     aria-label="AI 优化此条"
                     className={clsx(
-                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-accent-ai transition-colors hover:bg-accent-ai/10",
+                      "mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-accent-ai transition-colors hover:bg-accent-ai/10",
                       bulletAIOpen?.entryIndex === entryIndex &&
                         bulletAIOpen?.bulletIndex === i &&
                         "bg-accent-ai/15 ring-2 ring-accent-ai/20"
@@ -316,7 +318,7 @@ export function BulletList({
                   type="button"
                   onClick={() => remove(i)}
                   aria-label="删除"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-fog-soft hover:text-red-500"
+                  className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-fog-soft hover:text-red-500"
                 >
                   <X size={14} strokeWidth={2} />
                 </button>

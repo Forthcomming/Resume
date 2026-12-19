@@ -89,10 +89,25 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * Join soft-wrap / doubled soft-wrap newlines without touching real
+ * paragraphs (after 。！？;, before a ** label, or a trailing Enter).
+ */
+export function normalizeRichTextParagraphs(text: string): string {
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/([^\n。！？；!?;*])\n+(?!\*\*)(?=[^\n])/g, "$1");
+}
+
+/** Join single soft-wrapped newlines (PDF/OCR paste); keep \n\n paragraphs. */
+export function unwrapSoftWrappedNewlines(text: string): string {
+  return text.replace(/\r\n/g, "\n").replace(/([^\n])\n(?!\n)/g, "$1");
+}
+
 /** Markdown (`**bold**`) → HTML for contentEditable. */
 export function markdownToEditableHtml(markdown: string): string {
   if (!markdown) return "";
-  return escapeHtml(markdown)
+  return escapeHtml(normalizeRichTextParagraphs(markdown))
     .replace(/\n/g, "<br>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
 }
@@ -145,6 +160,10 @@ export function editableHtmlToMarkdown(html: string): string {
     if (next === s) break;
     s = next;
   }
+  // Chrome often pretty-prints a "\n" before <br>/blocks in innerHTML.
+  // Strip that serialization whitespace so it is not counted as content.
+  s = s.replace(/\s*(<br\s*\/?>)\s*/gi, "<br>");
+  s = s.replace(/\s*(<\/?(?:div|p)(?:\s[^>]*)?>)\s*/gi, "$1");
   // Chrome often wraps lines in <div>; treat each block as one line.
   s = s.replace(/<div(?:\s[^>]*)?><br\s*\/?><\/div>/gi, "\n");
   s = s.replace(/<div(?:\s[^>]*)?>/gi, "\n");
@@ -157,5 +176,5 @@ export function editableHtmlToMarkdown(html: string): string {
   s = s.replace(/^\n/, "");
   s = s.replace(/\n{3,}/g, "\n\n");
   if (!s.replace(/\n/g, "").trim()) return "";
-  return s;
+  return normalizeRichTextParagraphs(s);
 }

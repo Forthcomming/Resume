@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import { HeroSection } from "./HeroSection";
-import { StatsBar } from "./StatsBar";
 import { LandingNav } from "./LandingNav";
 import { FeaturesSection } from "./FeaturesSection";
+import { ProblemSection } from "./ProblemSection";
+import { InsightSection } from "./InsightSection";
 import { WorkflowSection } from "./WorkflowSection";
-import { MatchScoreSection } from "./MatchScoreSection";
 import { StoryCardsSection } from "./StoryCardsSection";
 import { FAQSection } from "./FAQSection";
 import { FinalCTASection } from "./FinalCTASection";
 import { LandingFooter } from "./LandingFooter";
 import { ReturningUserRedirect } from "./ReturningUserRedirect";
+import { ScrollReveal } from "./ScrollReveal";
 
 export function LandingPage() {
   return (
@@ -17,12 +18,13 @@ export function LandingPage() {
       <Suspense fallback={null}>
         <ReturningUserRedirect />
       </Suspense>
+      <ScrollReveal />
       <LandingNav />
       <HeroSection />
-      <StatsBar />
+      <ProblemSection />
+      <InsightSection />
       <FeaturesSection />
       <WorkflowSection />
-      <MatchScoreSection />
       <StoryCardsSection />
       <FAQSection />
       <FinalCTASection />

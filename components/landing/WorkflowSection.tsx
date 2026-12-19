@@ -8,10 +8,10 @@ import {
 import { WORKFLOW_STEPS } from "./constants";
 
 const ACCENT_BG = {
-  blue: "bg-landing-accent-blue text-white",
-  teal: "bg-landing-accent-teal text-white",
-  purple: "bg-landing-accent-purple text-white",
-  amber: "bg-landing-accent-amber text-white",
+  blue: "bg-[#B4A4FB] text-white",
+  teal: "bg-[#9F88FA] text-white",
+  purple: "bg-signal text-white",
+  amber: "bg-[#6749E8] text-white",
   ink: "bg-landing-cta text-white",
 } as const;
 
@@ -21,8 +21,8 @@ export function WorkflowSection() {
   return (
     <section id="workflow" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
-        <h2 className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          从上传到 Offer，五步完成。
+        <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
+          从经历到投递,五步走完。
         </h2>
 
         {/* Desktop timeline */}
@@ -37,6 +37,8 @@ export function WorkflowSection() {
               return (
                 <div
                   key={step.label}
+                  data-reveal
+                  style={{ transitionDelay: `${i * 100}ms` }}
                   className="relative z-10 flex w-24 flex-col items-center"
                 >
                   <span

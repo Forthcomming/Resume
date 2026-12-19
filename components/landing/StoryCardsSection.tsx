@@ -1,23 +1,25 @@
 import { STORY_CARDS } from "./constants";
 
 const TAG_STYLE = {
-  blue: "bg-landing-accent-blue/15 text-sky-700",
-  teal: "bg-landing-accent-teal/15 text-teal-700",
-  purple: "bg-landing-accent-purple/15 text-violet-700",
+  blue: "bg-[#9F88FA]/15 text-[#6b4fd0]",
+  teal: "bg-signal/10 text-signal",
+  purple: "bg-[#6749E8]/10 text-[#5638c9]",
 } as const;
 
 export function StoryCardsSection() {
   return (
     <section id="stories" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
-        <h2 className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          同一段经历，讲出不同故事。
+        <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
+          同一段经历,多种写法。
         </h2>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {STORY_CARDS.map((card) => (
+          {STORY_CARDS.map((card, i) => (
             <article
               key={card.role}
+              data-reveal
+              style={{ transitionDelay: `${i * 110}ms` }}
               className="glass-panel flex flex-col rounded-landing p-6"
             >
               <span

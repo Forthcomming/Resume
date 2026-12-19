@@ -32,12 +32,15 @@ function parseIndex(raw: string | null): LocalResumeEntry[] {
   try {
     const data = JSON.parse(raw);
     if (!Array.isArray(data)) return [];
-    return data.filter(
-      (e): e is LocalResumeEntry =>
-        e &&
-        typeof e.id === "string" &&
-        typeof e.title === "string"
-    );
+    return data
+      .filter(
+        (e): e is LocalResumeEntry =>
+          e && typeof e.id === "string" && typeof e.title === "string"
+      )
+      .map((entry) => ({
+        ...entry,
+        tags: Array.isArray(entry.tags) ? entry.tags : [],
+      }));
   } catch {
     return [];
   }

@@ -133,24 +133,22 @@ export function useResumeVersions(
   );
   const deleteVersion = useCallback(
     (sectionId: SectionId, versionId: string) => {
-      setStore((previous) => {
-        if (!previous) return previous;
-        if (previous.sections[sectionId].activeVersionId === versionId) {
-          window.alert("请先切换启用版本再删除");
-          return previous;
-        }
-        try {
-          deleteLocalSharedSectionVersion(sectionId, versionId, previous);
-        } catch (err) {
-          window.alert(
-            err instanceof Error ? err.message : "无法删除该版本"
-          );
-          return previous;
-        }
-        return deleteSectionSubVersion(previous, sectionId, versionId);
-      });
+      if (!store) return;
+      if (store.sections[sectionId].activeVersionId === versionId) {
+        window.alert("当前简历正在使用这个写法，请先切换到其他写法再删除");
+        return;
+      }
+      try {
+        deleteLocalSharedSectionVersion(sectionId, versionId, store);
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : "无法删除该写法");
+        return;
+      }
+      setStore((previous) =>
+        previous ? deleteSectionSubVersion(previous, sectionId, versionId) : previous
+      );
     },
-    [setStore]
+    [store, setStore]
   );
   const moveSection = useCallback(
     (sectionId: SectionId, direction: -1 | 1) =>

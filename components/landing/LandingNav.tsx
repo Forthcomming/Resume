@@ -8,7 +8,7 @@ export function LandingNav() {
     <header className="glass-surface sticky top-0 z-50">
       <div className="relative mx-auto flex h-14 max-w-content items-center px-6">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-landing-cta text-white shadow-sm">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-signal to-[#9D8BFF] text-white shadow-[0_4px_10px_rgba(124,92,252,0.35)]">
             <FileText size={14} strokeWidth={2.5} />
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-landing-ink">
@@ -29,8 +29,8 @@ export function LandingNav() {
         </nav>
 
         <div className="ml-auto">
-          <EnterSystemButton className="inline-flex h-9 items-center rounded-lg bg-landing-cta px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90">
-            免费加入
+          <EnterSystemButton className="inline-flex h-9 items-center rounded-xl bg-signal px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep">
+            开始使用
           </EnterSystemButton>
         </div>
       </div>

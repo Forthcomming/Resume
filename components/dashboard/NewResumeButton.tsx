@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Plus } from "lucide-react";
 import { useNewResumeDialog } from "./NewResumeDialogProvider";
@@ -10,7 +10,7 @@ export function NewResumeButton() {
     <button
       type="button"
       onClick={open}
-      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-landing-cta px-3.5 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90"
+      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-signal px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep"
     >
       <Plus size={15} strokeWidth={2.5} />
       新建简历

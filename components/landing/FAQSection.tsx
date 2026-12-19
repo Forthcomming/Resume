@@ -11,11 +11,11 @@ export function FAQSection() {
   return (
     <section id="faq" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
-        <h2 className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
+        <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
           常见问题解答
         </h2>
 
-        <div className="solid-panel mt-10 overflow-hidden rounded-landing">
+        <div data-reveal className="solid-panel mt-10 overflow-hidden rounded-landing">
           {FAQS.map((faq, i) => {
             const open = openIndex === i;
             return (

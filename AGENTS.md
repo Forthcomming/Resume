@@ -21,7 +21,7 @@ npm run lint
 - Next.js 14 App Router + TypeScript + Tailwind
 - Supabase Auth（匿名/SSR）+ Postgres + RLS
 - AI：DeepSeek（解析 / 改写 / JD-check），非 Claude
-- PDF：`html2canvas` + `jspdf`（浏览器端），非 Puppeteer
+- PDF：HTML 即时预览；导出 `@react-pdf/renderer` 文字层（浏览器端），非 Puppeteer
 - 状态：React 本地 state + Supabase；无 Zustand / SWR
 
 ## 目录约定
@@ -36,6 +36,8 @@ npm run lint
 - 主闭环可用：dashboard、编辑器、板块版本、BYOK、PDF、JD-check
 - 分支 `cursor/section-sub-versions`；固定校招预览、最小单测、DeepSeek 调用层与编辑器 hook 已收口
 - `@supabase/supabase-js` 最低 `2.110.5`，用于规避 middleware 的 Edge Runtime `process.version` 构建警告
+- 2026-12-16 核心收敛已落地（spec `docs/superpowers/specs/2026-12-15-core-simplification-design.md`，文件本身是双重编码乱码，需 GBK→UTF-8 解码阅读）：编辑器左侧折叠列表 + 平铺写法标签、关联提示/取消关联、切换可撤销；AI/JD 入口已移出编辑器（代码与路由保留）
+- `redcowork-demo/` 是独立 Vite 项目，已在 `tsconfig.json` 与 `vitest.config.ts` 中排除
 - 下一步优先：邀请真实求职者验证模块复用与 JD 定向价值，再决定扩功能
 
 ## 红线

@@ -1,163 +1,157 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronRight, Settings2 } from "lucide-react";
 import clsx from "clsx";
 import type { EditorSection } from "./sections";
 import { SectionForm } from "./forms/SectionForms";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersion } from "@/lib/resume/versions";
 import type { DateDisplayFormat } from "@/lib/resume/date-display";
-import type { PendingAIEdit } from "@/types/ai-edit";
-import { SectionVersionPicker } from "./SectionVersionPicker";
 import { SectionVersionModal } from "./SectionVersionModal";
-import { EditableSectionTitle } from "./EditableSectionTitle";
+import { PhrasingSharedNotice, PhrasingSwitcher, SharedBadge } from "./Phrasing";
 
 interface SectionEditorCardProps {
   section: EditorSection;
   displayTitle: string;
   defaultTitle: string;
-  onTitleChange: (title: string) => void;
   content: ResumeContent;
   onChange: (next: ResumeContent) => void;
+  summary: string;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  /** Basic info and education keep a single phrasing, so no phrasing controls. */
+  hasPhrasing: boolean;
   versions: SectionSubVersion[];
   activeVersionId: string;
+  usedBy: { id: string; title: string }[];
+  usageOf: (versionId: string) => { id: string; title: string }[];
+  /** Re-pulls cross-resume usage data; fired when the management modal opens. */
+  refreshUsage: () => Promise<unknown>;
   onActiveVersionChange: (versionId: string) => void;
+  onUnlink: () => void;
   onCreateSubVersion: (name: string) => void;
   onRenameSubVersion: (versionId: string, name: string) => void;
   onDuplicateSubVersion: (versionId: string) => void;
   onDeleteSubVersion: (versionId: string) => void;
-  aiOpen: boolean;
-  onToggleAI: () => void;
-  pendingAIEdit: PendingAIEdit | null;
-  bulletAIOpen?: { entryIndex: number; bulletIndex: number } | null;
-  onToggleBulletAI?: (entryIndex: number, bulletIndex: number) => void;
+  deleteBlockedReason: (version: SectionSubVersion) => string | null;
   dateDisplayFormat?: DateDisplayFormat;
   onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
-  canMoveUp?: boolean;
-  canMoveDown?: boolean;
-  onMoveUp?: () => void;
-  onMoveDown?: () => void;
 }
 
 export function SectionEditorCard({
   section,
   displayTitle,
   defaultTitle,
-  onTitleChange,
   content,
   onChange,
+  summary,
+  expanded,
+  onToggleExpanded,
+  hasPhrasing,
   versions,
   activeVersionId,
+  usedBy,
+  usageOf,
+  refreshUsage,
   onActiveVersionChange,
+  onUnlink,
   onCreateSubVersion,
   onRenameSubVersion,
   onDuplicateSubVersion,
   onDeleteSubVersion,
-  aiOpen,
-  onToggleAI,
-  pendingAIEdit,
-  bulletAIOpen,
-  onToggleBulletAI,
+  deleteBlockedReason,
   dateDisplayFormat,
   onDateDisplayFormatChange,
-  canMoveUp = false,
-  canMoveDown = false,
-  onMoveUp,
-  onMoveDown,
 }: SectionEditorCardProps) {
   const Icon = section.icon;
-  const sectionAiEnabled = section.id === "summary";
-  const isSectionPending =
-    sectionAiEnabled &&
-    pendingAIEdit?.target.scope === "section" &&
-    pendingAIEdit.target.sectionId === section.id;
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
+  const bodyId = `section-body-${section.id}`;
+  const shared = usedBy.length > 0;
+  const showSwitcher = hasPhrasing && (versions.length > 1 || shared);
+
+  const openManage = () => {
+    void refreshUsage();
+    setVersionPanelOpen(true);
+  };
 
   return (
-    <div className="glass-panel overflow-hidden rounded-[18px] transition-all">
-      <div className="flex flex-wrap items-center gap-2.5 border-b border-fog-soft/80 px-5 py-3.5">
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="上移"
-            disabled={!canMoveUp}
-            onClick={onMoveUp}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
-          >
-            <ChevronUp size={16} strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            aria-label="下移"
-            disabled={!canMoveDown}
-            onClick={onMoveDown}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
-          >
-            <ChevronDown size={16} strokeWidth={2} />
-          </button>
-        </div>
-
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-fog-soft text-ink-soft">
+    <div className={clsx("glass-panel overflow-hidden rounded-2xl transition-[box-shadow]", expanded && "shadow-card-hover ring-1 ring-signal/60")}>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-signal-soft text-signal">
           <Icon size={15} strokeWidth={2} />
         </span>
 
-        <EditableSectionTitle
-          value={displayTitle}
-          defaultValue={defaultTitle}
-          onChange={onTitleChange}
-        />
+        <span className="text-[13px] font-semibold text-ink">{defaultTitle}</span>
 
-        <SectionVersionPicker
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={onToggleExpanded}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[12px] text-ink-muted hover:bg-fog-soft/60 hover:text-ink"
+        >
+          <span className="min-w-0 flex-1 truncate">{expanded ? "收起" : summary}</span>
+          <ChevronRight size={14} className={clsx("shrink-0 transition-transform", expanded && "rotate-90")} />
+        </button>
+
+        {showSwitcher ? (
+          <PhrasingSwitcher
+            label={displayTitle}
+            versions={versions}
+            activeVersionId={activeVersionId}
+            onSelect={onActiveVersionChange}
+            onManage={openManage}
+          />
+        ) : null}
+        {hasPhrasing ? <SharedBadge usedBy={usedBy} /> : null}
+      </div>
+
+      {hasPhrasing ? (
+        <SectionVersionModal
+          open={versionPanelOpen}
+          sectionTitle={displayTitle}
           versions={versions}
           activeVersionId={activeVersionId}
-          onChange={onActiveVersionChange}
-          onManageVersions={() => setVersionPanelOpen(true)}
+          onActiveVersionChange={onActiveVersionChange}
+          onCreateSubVersion={onCreateSubVersion}
+          onRenameSubVersion={onRenameSubVersion}
+          onDuplicateSubVersion={onDuplicateSubVersion}
+          onDeleteSubVersion={onDeleteSubVersion}
+          deleteBlockedReason={deleteBlockedReason}
+          usageOf={usageOf}
+          onClose={() => setVersionPanelOpen(false)}
         />
+      ) : null}
 
-        {sectionAiEnabled && (
-          <div className="ml-auto flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleAI}
-              className={clsx(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
-                aiOpen || isSectionPending
-                  ? "border-accent-ai/40 bg-accent-ai/20 text-accent-ai shadow-sm"
-                  : "border-accent-ai/20 bg-accent-ai/10 text-accent-ai hover:border-accent-ai/35 hover:bg-accent-ai/15"
-              )}
-            >
-              <Sparkles size={14} strokeWidth={2} />
-              AI 优化
-            </button>
-          </div>
-        )}
-      </div>
-
-      <SectionVersionModal
-        open={versionPanelOpen}
-        sectionTitle={displayTitle}
-        versions={versions}
-        activeVersionId={activeVersionId}
-        onActiveVersionChange={onActiveVersionChange}
-        onCreateSubVersion={onCreateSubVersion}
-        onRenameSubVersion={onRenameSubVersion}
-        onDuplicateSubVersion={onDuplicateSubVersion}
-        onDeleteSubVersion={onDeleteSubVersion}
-        onClose={() => setVersionPanelOpen(false)}
-      />
-
-      <div className="px-5 py-5">
-        <SectionForm
-          sectionId={section.id as keyof ResumeContent}
-          content={content}
-          onChange={onChange}
-          dateDisplayFormat={dateDisplayFormat}
-          onDateDisplayFormatChange={onDateDisplayFormatChange}
-          bulletAIOpen={bulletAIOpen}
-          onToggleBulletAI={onToggleBulletAI}
-        />
-      </div>
+      {expanded ? (
+        <div id={bodyId} className="border-t border-fog-soft/80 px-5 py-5">
+          {hasPhrasing && shared ? (
+            <div className="mb-3 rounded-xl bg-amber-50/60 px-3 py-2">
+              <PhrasingSharedNotice usedBy={usedBy} onUnlink={onUnlink} />
+            </div>
+          ) : null}
+          {hasPhrasing && !shared && versions.length === 1 ? (
+            <div className="mb-3 flex justify-end">
+              <button
+                type="button"
+                onClick={openManage}
+                className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink"
+              >
+                <Settings2 size={12} />
+                写法管理…
+              </button>
+            </div>
+          ) : null}
+          <SectionForm
+            sectionId={section.id as keyof ResumeContent}
+            content={content}
+            onChange={onChange}
+            dateDisplayFormat={dateDisplayFormat}
+            onDateDisplayFormatChange={onDateDisplayFormatChange}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

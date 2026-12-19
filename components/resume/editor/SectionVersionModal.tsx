@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, Layers, Pencil, Plus, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import type { SectionSubVersion } from "@/lib/resume/versions";
+import { PHRASING_HELP } from "./Phrasing";
 
 interface SectionVersionModalProps {
   open: boolean;
@@ -16,6 +17,10 @@ interface SectionVersionModalProps {
   onRenameSubVersion: (versionId: string, name: string) => void;
   onDuplicateSubVersion: (versionId: string) => void;
   onDeleteSubVersion: (versionId: string) => void;
+  /** Explains why a phrasing cannot be deleted (e.g. other resumes use it). */
+  deleteBlockedReason?: (version: SectionSubVersion) => string | null;
+  /** Other resumes currently using each phrasing; powers the 共用 badge and rename warning. */
+  usageOf?: (versionId: string) => { id: string; title: string }[];
   onClose: () => void;
 }
 
@@ -29,6 +34,8 @@ export function SectionVersionModal({
   onRenameSubVersion,
   onDuplicateSubVersion,
   onDeleteSubVersion,
+  deleteBlockedReason,
+  usageOf,
   onClose,
 }: SectionVersionModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -60,17 +67,39 @@ export function SectionVersionModal({
   };
 
   const commitRename = () => {
-    if (editingId && editName.trim()) {
-      onRenameSubVersion(editingId, editName.trim());
+    if (!editingId || !editName.trim()) {
+      setEditingId(null);
+      setEditName("");
+      return;
     }
+    const sharedWith = usageOf?.(editingId) ?? [];
+    if (sharedWith.length > 0) {
+      const names = sharedWith.map(({ title }) => `「${title}」`).join("、");
+      const ok = window.confirm(
+        `这个写法正被${names}共用，新名称会同步到这些简历。确定重命名吗？`
+      );
+      if (!ok) {
+        setEditingId(null);
+        setEditName("");
+        return;
+      }
+    }
+    onRenameSubVersion(editingId, editName.trim());
     setEditingId(null);
     setEditName("");
   };
 
   const handleDelete = (version: SectionSubVersion) => {
     if (versions.length <= 1) return;
+    const blocked = version.id === activeVersionId
+      ? "当前简历正在使用这个写法，请先切换到其他写法再删除。"
+      : deleteBlockedReason?.(version);
+    if (blocked) {
+      window.alert(blocked);
+      return;
+    }
     const ok = window.confirm(
-      `确定删除子版本「${version.name}」？此操作不可恢复。`
+      `确定删除写法「${version.name}」？删除后无法恢复。`
     );
     if (!ok) return;
     if (editingId === version.id) {
@@ -107,7 +136,7 @@ export function SectionVersionModal({
               id="section-version-modal-title"
               className="text-[16px] font-semibold tracking-tight text-ink"
             >
-              {sectionTitle}
+              管理写法 · {sectionTitle}
             </h2>
           </div>
           <button
@@ -121,20 +150,21 @@ export function SectionVersionModal({
         </div>
 
         <div className="max-h-[min(60vh,420px)] overflow-auto px-5 py-4">
+          <p className="mb-3 text-[12px] text-ink-muted">{PHRASING_HELP}</p>
           <div className="mb-4 flex gap-2">
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleCreate()}
-              placeholder="版本名称，如：大厂版、产品岗版"
+              placeholder="写法名称，如：产品向、运营向"
               className="h-10 flex-1 rounded-full border border-ink-soft/10 bg-fog-soft/40 px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:border-ink-soft/25 focus:bg-white focus:ring-2 focus:ring-ink/5"
             />
             <button
               type="button"
               onClick={handleCreate}
               disabled={!newName.trim()}
-              className="flex items-center gap-1 rounded-full bg-ink px-4 py-2 text-[12px] font-medium text-white transition-colors hover:bg-[#1A2D40] disabled:opacity-50"
+              className="flex items-center gap-1 rounded-full bg-signal px-4 py-2 text-[12px] font-medium text-white transition-colors hover:bg-[#1A2D40] disabled:opacity-50"
             >
               <Plus size={13} strokeWidth={2} />
               新建
@@ -202,6 +232,19 @@ export function SectionVersionModal({
                             AI
                           </span>
                         )}
+                        {(() => {
+                          const shared = usageOf?.(version.id) ?? [];
+                          if (shared.length === 0) return null;
+                          const names = shared.map(({ title }) => `「${title}」`).join("、");
+                          return (
+                            <span
+                              title={`也被${names}使用，修改会同步`}
+                              className="ml-1 rounded-full bg-signal-soft px-2 py-px text-[10px] font-medium text-signal-ink"
+                            >
+                              共用 {shared.length}
+                            </span>
+                          );
+                        })()}
                       </button>
                       <button
                         type="button"
@@ -218,7 +261,7 @@ export function SectionVersionModal({
                         type="button"
                         onClick={() => onDuplicateSubVersion(version.id)}
                         className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-ink-soft transition-colors hover:bg-white hover:text-ink"
-                        title="复制为新子版本"
+                        title="复制为新写法"
                       >
                         <Copy size={12} />
                         复制
@@ -229,7 +272,7 @@ export function SectionVersionModal({
                         disabled={!canDelete}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
                         title={
-                          canDelete ? "删除此子版本" : "至少保留一个子版本"
+                          canDelete ? "删除此写法" : "至少保留一种写法"
                         }
                       >
                         <Trash2 size={13} />

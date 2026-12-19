@@ -53,7 +53,7 @@ describe("buildTailoredWorkspace v2", () => {
   });
   it("rejects stale sources and blank titles", () => {
     const { content, store, fingerprint, plan } = fixture();
-    expect(() => buildTailoredWorkspace({ sourceTitle: "改名", sourceContent: content, sourceStore: store, expectedFingerprint: fingerprint, plan, selected: { actionIds: [] }, outputTitle: "定制版" })).toThrow("母版内容已更新");
+    expect(() => buildTailoredWorkspace({ sourceTitle: "改名", sourceContent: content, sourceStore: store, expectedFingerprint: fingerprint, plan, selected: { actionIds: [] }, outputTitle: "定制版" })).toThrow("原简历内容已更新");
     expect(() => buildTailoredWorkspace({ sourceTitle: "主简历", sourceContent: content, sourceStore: store, expectedFingerprint: fingerprint, plan, selected: { actionIds: [] }, outputTitle: " " })).toThrow("请填写新简历名称");
   });
 });

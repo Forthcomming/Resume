@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { SectionType } from "@/types/resume";
+import type { ResumeContent } from "@/lib/resume/content";
 
 export interface EditorSection {
   id: string;
@@ -17,11 +18,11 @@ export interface EditorSection {
 }
 export const EDITOR_SECTIONS: EditorSection[] = [
   { id: "basic_info", type: "basic_info", title: "基本信息", icon: User },
-  { id: "summary", type: "summary", title: "个人简介", icon: AlignLeft },
-  { id: "work", type: "work_experience", title: "工作经历", icon: Briefcase },
   { id: "education", type: "education", title: "教育经历", icon: GraduationCap },
+  { id: "work", type: "work_experience", title: "实习经历", icon: Briefcase },
   { id: "project", type: "project", title: "项目经历", icon: FolderKanban },
-  { id: "skills", type: "skills", title: "技能", icon: Wrench },
+  { id: "skills", type: "skills", title: "技能特长", icon: Wrench },
+  { id: "summary", type: "summary", title: "个人优势", icon: AlignLeft },
 ];
 
 const SECTION_BY_ID = Object.fromEntries(
@@ -64,3 +65,25 @@ export const AI_QUICK_PROMPTS = [
       "只重组已有事实，把结果/影响放到句首，提高信息密度；不要编造数据或经历",
   },
 ] as const;
+
+/** Sections whose content can have several phrasings (basic info / education keep one). */
+export const PHRASING_SECTION_IDS = new Set(["summary", "skills", "work", "project"]);
+
+/** One-line summary shown on a collapsed section row. */
+export function collapsedSectionSummary(sectionId: string, content: ResumeContent): string {
+  const join = (values: (string | undefined)[]) => values.map((value) => value?.trim()).filter(Boolean).join(" · ");
+  switch (sectionId) {
+    case "basic_info": {
+      const info = content.basic_info;
+      return join([info.name, info.phone, info.email]) || "未填写";
+    }
+    case "summary":
+      return content.summary.text.replace(/\*\*/g, "").trim() || "未填写";
+    case "education":
+      return join(content.education.entries.map((entry) => entry.school)) || "未填写";
+    case "skills":
+      return join(content.skills.categories.map((category) => category.label || category.items[0])) || "未填写";
+    default:
+      return "";
+  }
+}

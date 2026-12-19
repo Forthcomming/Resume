@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { Resume } from "@/types/resume";
+import { DEMO_USER_ID } from "@/lib/resume/schema";
 import { removeLocalResume, upsertLocalResume } from "@/lib/resume/local-storage";
 import {
   deleteResumeAction,
@@ -111,28 +112,30 @@ export function ResumeCard({
     <div className="group relative">
       <Link
         href={href}
-        className="glass-panel flex min-h-[150px] flex-col rounded-card p-4 shadow-glass transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-glass-hover active:translate-y-0"
+        className="glass-panel flex min-h-[200px] flex-col overflow-hidden rounded-[18px] shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-card-hover"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-landing-cta/10 text-landing-cta">
-          <FileText size={16} strokeWidth={2} />
-        </span>
-
-        <h3 className="mt-3 pr-8 text-[14px] font-medium leading-snug text-ink">
-          {resume.title}
-        </h3>
-
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {resume.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-pill bg-landing-cta/10 px-2 py-0.5 text-[11px] font-medium text-landing-cta"
-            >
-              {tag}
-            </span>
-          ))}
+        <div aria-hidden className="desk-grid relative h-28 shrink-0 overflow-hidden border-b border-line">
+          <div className="absolute left-1/2 top-5 w-24 -translate-x-1/2 -rotate-1 rounded-[2px] bg-white px-2.5 pb-6 pt-2.5 shadow-paper transition-transform duration-200 group-hover:rotate-0 group-hover:scale-105">
+            <p className="truncate text-center text-[7px] font-semibold text-ink">{resume.title}</p>
+            <div className="mt-1 h-px bg-ink/60" />
+            <div className="mt-1.5 h-1 w-3/4 rounded-full bg-fog-deep" />
+            <div className="mt-1 h-1 w-full rounded-full bg-fog" />
+            <div className="mt-1 h-1 w-2/3 rounded-full bg-fog" />
+          </div>
         </div>
 
-        <p className="mt-auto pt-3 text-[12px] text-ink-muted">
+        <h3 className="flex items-center gap-1.5 px-4 pr-10 pt-3 text-[14px] font-medium leading-snug text-ink">
+          <FileText size={14} strokeWidth={2} className="shrink-0 text-ink-muted transition-colors group-hover:text-signal" />
+          <span className="truncate">{resume.title}</span>
+        </h3>
+
+        {resume.userId === DEMO_USER_ID ? (
+          <span className="mx-4 mt-2 self-start rounded-pill bg-fog-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+            示例简历
+          </span>
+        ) : null}
+
+        <p className="mt-auto px-4 pb-3.5 pt-1 text-[12px] text-ink-muted">
           更新于 {formatUpdatedAt(resume.updatedAt)}
         </p>
       </Link>
@@ -148,7 +151,7 @@ export function ResumeCard({
             e.stopPropagation();
             setMenuOpen((v) => !v);
           }}
-          className="glass-control flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft opacity-100 transition-opacity hover:text-ink disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          className="glass-control flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft shadow-glass opacity-100 transition-opacity hover:text-ink disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
         >
           <MoreHorizontal size={16} strokeWidth={2} />
         </button>
@@ -218,7 +221,7 @@ export function ResumeCard({
                 if (e.key === "Enter") void handleRename();
                 if (e.key === "Escape") setRenaming(false);
               }}
-              className="glass-control mt-3 h-10 w-full rounded-xl px-3.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-landing-cta/15"
+              className="glass-control mt-3 h-10 w-full rounded-xl px-3.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-signal/15"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -233,7 +236,7 @@ export function ResumeCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRename()}
-                className="h-9 rounded-lg bg-landing-cta px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                className="h-9 rounded-lg bg-signal px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
                 保存
               </button>

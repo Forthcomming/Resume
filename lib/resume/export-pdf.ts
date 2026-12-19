@@ -1,6 +1,7 @@
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import { A4_HEIGHT_MM, A4_WIDTH_MM } from "@/lib/resume/a4";
+import { calculateResumePageCount } from "@/lib/resume/pagination";
 
 export type PdfPageSlice = {
   startPx: number;
@@ -24,22 +25,57 @@ export type PdfLinkAnnotation = {
   hMm: number;
 };
 
-/** Collect absolute http(s) anchors relative to the resume root. */
+/** Resolve to an absolute http(s) URL suitable for PDF URI annotations. */
+export function normalizePdfHref(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  // Already absolute http(s)
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:"
+        ? url.href
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  // Explicit non-http scheme (mailto:, javascript:, ...)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return null;
+  try {
+    const url = new URL(`https://${value}`);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Collect absolute http(s) anchors clipped to the root viewport. */
 export function collectPdfAnchorBoxes(root: HTMLElement): PdfAnchorBox[] {
   const rootRect = root.getBoundingClientRect();
   const boxes: PdfAnchorBox[] = [];
   root.querySelectorAll("a[href]").forEach((node) => {
     const anchor = node as HTMLAnchorElement;
-    const href = (anchor.getAttribute("href") || "").trim();
-    if (!/^https?:\/\//i.test(href)) return;
+    const href = normalizePdfHref(
+      anchor.getAttribute("href") || anchor.href || ""
+    );
+    if (!href) return;
     const rect = anchor.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
+    const left = rect.left - rootRect.left;
+    const top = rect.top - rootRect.top;
+    const clipLeft = Math.max(0, left);
+    const clipTop = Math.max(0, top);
+    const clipRight = Math.min(rootRect.width, left + rect.width);
+    const clipBottom = Math.min(rootRect.height, top + rect.height);
+    if (clipRight - clipLeft < 1 || clipBottom - clipTop < 1) return;
     boxes.push({
       href,
-      leftPx: rect.left - rootRect.left,
-      topPx: rect.top - rootRect.top,
-      widthPx: rect.width,
-      heightPx: rect.height,
+      leftPx: clipLeft,
+      topPx: clipTop,
+      widthPx: clipRight - clipLeft,
+      heightPx: clipBottom - clipTop,
     });
   });
   return boxes;
@@ -80,34 +116,25 @@ export function planPdfLinkAnnotations(
   return links;
 }
 
-/** Collect CSS-pixel Y offsets (relative to root top) that are safe to cut after. */
-export function collectSafeBreakOffsets(root: HTMLElement): number[] {
+/**
+ * Same content-bottom metric as ResumePreview: first child bottom relative
+ * to the sheet root (excludes the root's bottom padding).
+ */
+export function measurePreviewContentBottomPx(root: HTMLElement): number {
   const rootRect = root.getBoundingClientRect();
-  const offsets = new Set<number>([0]);
-  const nodes = root.querySelectorAll(
-    "[data-resume-break], section, h1, h2, li, p"
-  );
-
-  nodes.forEach((node) => {
-    const rect = (node as HTMLElement).getBoundingClientRect();
-    const bottom = rect.bottom - rootRect.top;
-    if (Number.isFinite(bottom) && bottom > 0) {
-      offsets.add(bottom);
-    }
-  });
-
-  offsets.add(root.scrollHeight);
-  return Array.from(offsets).sort((a, b) => a - b);
+  const body = root.firstElementChild as HTMLElement | null;
+  if (!body) return Math.max(1, root.scrollHeight);
+  return Math.max(1, body.getBoundingClientRect().bottom - rootRect.top);
 }
 
 /**
- * Plan page slices that prefer cutting at safe block boundaries.
- * Falls back to a hard A4 cut when no nearby safe break exists.
+ * Plan fixed A4 page windows — same model as ResumePreview's
+ * `translateY(-pageIndex * pageHeightPx)` clips.
  */
 export function planPdfPageSlices(
   contentHeightPx: number,
   pageHeightPx: number,
-  safeBreaksPx: number[]
+  _safeBreaksPx: number[] = []
 ): PdfPageSlice[] {
   if (
     !Number.isFinite(contentHeightPx) ||
@@ -118,115 +145,21 @@ export function planPdfPageSlices(
     return [{ startPx: 0, endPx: Math.max(1, contentHeightPx || 1) }];
   }
 
-  const breaks = Array.from(
-    new Set([0, ...safeBreaksPx, contentHeightPx])
-  )
-    .filter((value) => Number.isFinite(value) && value >= 0)
-    .sort((a, b) => a - b);
-
-  const slices: PdfPageSlice[] = [];
-  let start = 0;
-  const minUseful = pageHeightPx * 0.45;
-
-  while (start < contentHeightPx - 0.5) {
-    const hardEnd = Math.min(contentHeightPx, start + pageHeightPx);
-    if (hardEnd >= contentHeightPx - 0.5) {
-      slices.push({ startPx: start, endPx: contentHeightPx });
-      break;
-    }
-
-    let chosen = hardEnd;
-    for (let i = breaks.length - 1; i >= 0; i -= 1) {
-      const candidate = breaks[i];
-      if (candidate <= start + 1) break;
-      if (candidate > hardEnd + 0.5) continue;
-      if (candidate - start < minUseful) continue;
-      chosen = candidate;
-      break;
-    }
-
-    if (chosen <= start + 1) {
-      chosen = hardEnd;
-    }
-
-    slices.push({ startPx: start, endPx: chosen });
-    start = chosen;
-  }
-
-  return slices.length > 0
-    ? slices
-    : [{ startPx: 0, endPx: contentHeightPx }];
+  const pageCount = calculateResumePageCount(contentHeightPx, pageHeightPx);
+  return Array.from({ length: pageCount }, (_, index) => {
+    const startPx = index * pageHeightPx;
+    const endPx = Math.min(contentHeightPx, (index + 1) * pageHeightPx);
+    return { startPx, endPx: Math.max(startPx + 1, endPx) };
+  });
 }
 
-function sliceCanvas(
-  source: HTMLCanvasElement,
-  startPx: number,
-  endPx: number,
-  scale: number
-): HTMLCanvasElement {
-  const sy = Math.max(0, Math.floor(startPx * scale));
-  const ey = Math.min(source.height, Math.ceil(endPx * scale));
-  const sh = Math.max(1, ey - sy);
-  const page = document.createElement("canvas");
-  page.width = source.width;
-  page.height = sh;
-  const ctx = page.getContext("2d");
-  if (!ctx) return source;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, page.width, page.height);
-  ctx.drawImage(source, 0, sy, source.width, sh, 0, 0, source.width, sh);
-  return page;
-}
-
-/** Capture full resume root and download a multi-page A4 PDF. */
+/** Capture each on-screen A4 preview page — WYSIWYG with the editor. */
 export async function downloadResumePdf(options: {
-  element: HTMLElement;
+  pages: HTMLElement[];
   filename: string;
 }): Promise<void> {
-  const { element, filename } = options;
-  const safeBreaks = collectSafeBreakOffsets(element);
-  const cssWidth = Math.max(1, element.getBoundingClientRect().width);
-  const pageHeightCssPx = cssWidth * (A4_HEIGHT_MM / A4_WIDTH_MM);
-
-  const canvas = await html2canvas(element, {
-    scale: 2,
-    useCORS: true,
-    allowTaint: true,
-    backgroundColor: "#ffffff",
-    logging: false,
-    onclone: (_doc, cloned) => {
-      cloned.style.aspectRatio = "auto";
-      cloned.style.height = "auto";
-      cloned.style.minHeight = `${A4_HEIGHT_MM}mm`;
-      cloned.style.width = `${A4_WIDTH_MM}mm`;
-      cloned.style.maxWidth = `${A4_WIDTH_MM}mm`;
-      cloned.style.borderRadius = "0";
-      cloned.style.boxShadow = "none";
-      cloned.style.position = "static";
-      cloned.style.left = "auto";
-      cloned.style.top = "auto";
-      cloned.style.opacity = "1";
-      cloned.style.pointerEvents = "auto";
-      cloned.style.overflow = "visible";
-      // Prefer CJK metrics in the capture clone to avoid title/rule overlap.
-      cloned.style.fontFamily =
-        "var(--font-noto), var(--font-outfit), 'Noto Sans SC', system-ui, sans-serif";
-      cloned.style.lineHeight = "1.5";
-    },
-  });
-
-  const scale = canvas.width / cssWidth;
-  const contentHeightCssPx = canvas.height / scale;
-  const slices = planPdfPageSlices(
-    contentHeightCssPx,
-    pageHeightCssPx,
-    safeBreaks
-  );
-  const linkAnnotations = planPdfLinkAnnotations(
-    collectPdfAnchorBoxes(element),
-    slices,
-    cssWidth
-  );
+  const { pages, filename } = options;
+  if (pages.length === 0) return;
 
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -235,26 +168,53 @@ export async function downloadResumePdf(options: {
     compress: true,
   });
 
-  slices.forEach((slice, index) => {
-    const pageCanvas = sliceCanvas(
-      canvas,
-      slice.startPx,
-      slice.endPx,
-      scale
-    );
-    const imgData = pageCanvas.toDataURL("image/png");
-    const drawHeight = Math.min(
-      A4_HEIGHT_MM,
-      (pageCanvas.height * A4_WIDTH_MM) / pageCanvas.width
-    );
+  for (let index = 0; index < pages.length; index += 1) {
+    const pageEl = pages[index];
+    const pageRect = pageEl.getBoundingClientRect();
+    const cssWidth = Math.max(1, pageRect.width);
+    const cssHeight = Math.max(1, pageRect.height);
+    let pageAnchors: PdfAnchorBox[] = [];
+
+    const canvas = await html2canvas(pageEl, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      width: Math.round(cssWidth),
+      height: Math.round(cssHeight),
+      windowWidth: Math.round(cssWidth),
+      windowHeight: Math.round(cssHeight),
+      onclone: (_doc, cloned) => {
+        // Strip preview chrome only — typography already matches via density tokens.
+        cloned.style.borderRadius = "0";
+        cloned.style.boxShadow = "none";
+        cloned.style.overflow = "hidden";
+        cloned.style.width = `${cssWidth}px`;
+        cloned.style.height = `${cssHeight}px`;
+        void cloned.offsetHeight;
+        pageAnchors = collectPdfAnchorBoxes(cloned);
+      },
+    });
+
     if (index > 0) pdf.addPage();
-    pdf.addImage(imgData, "PNG", 0, 0, A4_WIDTH_MM, drawHeight);
-    linkAnnotations
-      .filter((link) => link.pageIndex === index)
-      .forEach((link) => {
-        pdf.link(link.xMm, link.yMm, link.wMm, link.hMm, { url: link.href });
-      });
-  });
+    pdf.addImage(
+      canvas.toDataURL("image/png"),
+      "PNG",
+      0,
+      0,
+      A4_WIDTH_MM,
+      A4_HEIGHT_MM
+    );
+
+    planPdfLinkAnnotations(
+      pageAnchors,
+      [{ startPx: 0, endPx: cssHeight }],
+      cssWidth
+    ).forEach((link) => {
+      pdf.link(link.xMm, link.yMm, link.wMm, link.hMm, { url: link.href });
+    });
+  }
 
   const safeName = filename.replace(/[\\/:*?"<>|]+/g, "_").trim() || "resume";
   pdf.save(safeName.endsWith(".pdf") ? safeName : `${safeName}.pdf`);

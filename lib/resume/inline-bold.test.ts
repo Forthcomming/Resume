@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   editableHtmlToMarkdown,
   markdownToEditableHtml,
+  normalizeRichTextParagraphs,
   parseInlineBoldSegments,
   toggleInlineBoldMarkdown,
+  unwrapSoftWrappedNewlines,
 } from "./inline-bold";
 
 describe("toggleInlineBoldMarkdown", () => {
@@ -77,5 +79,41 @@ describe("wysiwyg html round-trip", () => {
   it("keeps a single trailing newline from Enter", () => {
     expect(editableHtmlToMarkdown("第一行<br>")).toBe("第一行\n");
     expect(editableHtmlToMarkdown("第一行<div><br></div>")).toBe("第一行\n");
+  });
+
+  it("does not double Chrome's pretty-printed newline before <br>", () => {
+    expect(
+      editableHtmlToMarkdown("能够快速\n<br>进入陌生业务")
+    ).toBe("能够快速进入陌生业务");
+    expect(
+      editableHtmlToMarkdown(
+        "Owner。\n<br><strong>用户体验</strong>：细节"
+      )
+    ).toBe("Owner。\n**用户体验**：细节");
+  });
+});
+
+describe("normalizeRichTextParagraphs", () => {
+  it("joins soft-wrap damage mid-phrase", () => {
+    expect(
+      normalizeRichTextParagraphs("能够快速\n\n进入陌生业务")
+    ).toBe("能够快速进入陌生业务");
+    expect(
+      normalizeRichTextParagraphs("定位真\n实痛点")
+    ).toBe("定位真实痛点");
+  });
+
+  it("keeps real paragraphs before bold labels", () => {
+    expect(
+      normalizeRichTextParagraphs("第一段结束。\n\n**用户体验**：第二段")
+    ).toBe("第一段结束。\n\n**用户体验**：第二段");
+  });
+});
+
+describe("unwrapSoftWrappedNewlines", () => {
+  it("joins single newlines from PDF paste and keeps paragraphs", () => {
+    expect(
+      unwrapSoftWrappedNewlines("定位真\n实痛点\n\n下一段")
+    ).toBe("定位真实痛点\n\n下一段");
   });
 });

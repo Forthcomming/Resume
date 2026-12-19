@@ -1,10 +1,12 @@
 import path from "node:path";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     environment: "node",
     clearMocks: true,
+    // redcowork-demo is a separate Vite app with its own toolchain.
+    exclude: [...configDefaults.exclude, "redcowork-demo/**"],
   },
   resolve: {
     alias: {

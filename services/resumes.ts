@@ -7,8 +7,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   emptyResumeAssemblyConfig,
   mergeSharedLibraryPreferIncoming,
+  parseResumeAssemblyConfig,
   splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
+import type { ResumeUsageSource } from "@/lib/resume/phrasing-usage";
 import {
   emptyResumeContent,
   type ResumeContent,
@@ -200,12 +202,14 @@ export async function updateResumeTitle(
   const trimmed = title.trim();
   if (!trimmed) return false;
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("resumes")
     .update({ title: trimmed, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
 
-  return !error;
+  return !error && data?.id === id;
 }
 
 /** Delete a resume (RLS). Returns false when cloud unavailable or delete failed. */
@@ -222,4 +226,24 @@ export async function deleteResume(id: string): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+/** Every resume's assembly for the current user, used to show which resumes share a phrasing. */
+export async function listResumeAssembliesForCurrentUser(): Promise<ResumeUsageSource[]> {
+  const userId = await getCurrentUserId();
+  if (!canPersistToCloud(userId)) return [];
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("resumes")
+    .select("id, title, version_store")
+    .eq("user_id", userId);
+  if (error || !data) {
+    console.error("[resumes] list assemblies failed", error?.message);
+    return [];
+  }
+  return data.flatMap((row: { id: string; title: string | null; version_store: unknown }) => {
+    const assembly = parseResumeAssemblyConfig(row.version_store);
+    return assembly ? [{ id: row.id, title: row.title ?? "", assembly }] : [];
+  });
 }

@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResumeKit 视觉样张 · 亮紫方向</title>
+<style>
+  :root{
+    --violet:#7C5CFC; --violet-deep:#6A4AE0; --violet-ink:#2A1D5E;
+    --bg:#F4F2FB; --tint:#EEEBFD; --card:#FFFFFF;
+    --ink:#1B1730; --sub:#6E6A82; --faint:#9C97B0;
+    --line:#E7E4F2; --line-soft:#EFEDF7;
+    --green:#22B07D; --amber:#F59E0B;
+    --r-lg:18px; --r-md:12px; --r-sm:8px;
+    --shadow-card:0 1px 2px rgba(42,29,94,.04),0 8px 24px rgba(42,29,94,.06);
+    --shadow-pop:0 12px 40px rgba(42,29,94,.14);
+    --shadow-paper:0 2px 6px rgba(42,29,94,.06),0 24px 64px rgba(42,29,94,.12);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{font-size:15px;}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;}
+  input,textarea{font-family:inherit;}
+
+  /* ============ 样张切换条（不属于产品设计） ============ */
+  .dock{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;display:flex;gap:4px;background:var(--violet-ink);padding:5px;border-radius:999px;box-shadow:var(--shadow-pop);}
+  .dock button{color:#B8AEF0;font-size:13px;padding:8px 20px;border-radius:999px;transition:.15s;}
+  .dock button.on{background:var(--violet);color:#fff;}
+  .docknote{position:fixed;bottom:30px;right:24px;z-index:99;font-size:11px;color:var(--faint);background:#fff;border:1px solid var(--line);padding:6px 12px;border-radius:999px;}
+
+  .page{display:none;min-height:100vh;}
+  .page.on{display:block;}
+
+  /* ============ 通用 ============ */
+  .btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:9px 18px;border-radius:10px;transition:.15s;}
+  .btn-primary{background:var(--violet);color:#fff;box-shadow:0 4px 14px rgba(124,92,252,.35);}
+  .btn-primary:hover{background:var(--violet-deep);transform:translateY(-1px);}
+  .btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--line);}
+  .btn-ghost:hover{border-color:var(--violet);color:var(--violet);}
+  .btn-sm{padding:6px 12px;font-size:12px;border-radius:8px;}
+
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.02em;padding:3px 10px;border-radius:999px;}
+
+  /* ============ 顶部导航 ============ */
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(244,242,251,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line-soft);}
+  .topbar-in{max-width:1440px;margin:0 auto;padding:0 28px;height:60px;display:flex;align-items:center;gap:16px;}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;letter-spacing:-.01em;}
+  .logo-mark{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--violet),#9D8BFF);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800;box-shadow:0 4px 10px rgba(124,92,252,.4);}
+  .crumb{font-size:13px;color:var(--faint);}
+  .crumb b{color:var(--ink);font-weight:600;}
+  .savestate{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);}
+  .savestate .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(34,176,125,.15);}
+  .topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+  .avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#B7A8FF,var(--violet));color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;}
+
+  /* ============ 编辑器布局 ============ */
+  .editor-wrap{max-width:1440px;margin:0 auto;padding:24px 28px 120px;display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:28px;align-items:start;}
+
+  /* 左侧编辑列 */
+  .ed-col{display:flex;flex-direction:column;gap:14px;}
+  .ed-tip{font-size:12px;color:var(--sub);padding:0 4px;display:flex;align-items:center;gap:8px;}
+  .ed-tip kbd{background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:10px;font-family:inherit;color:var(--faint);}
+
+  .sec{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--shadow-card);overflow:hidden;transition:box-shadow .2s;}
+  .sec-head{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;user-select:none;}
+  .sec-ico{width:34px;height:34px;border-radius:10px;background:var(--tint);color:var(--violet);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+  .sec-title{flex:1;min-width:0;}
+  .sec-title h3{font-size:14px;font-weight:600;}
+  .sec-title p{font-size:12px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sec-arrow{color:var(--faint);font-size:12px;transition:transform .2s;}
+  .sec.open .sec-arrow{transform:rotate(180deg);}
+  .sec-body{display:none;padding:0 20px 20px;}
+  .sec.open .sec-body{display:block;}
+  .sec.open{box-shadow:var(--shadow-pop);outline:1.5px solid var(--violet);outline-offset:-1.5px;}
+
+  /* 写法 chips */
+  .phr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .phr-label{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.06em;}
+  .phr{display:inline-flex;background:var(--line-soft);border-radius:999px;padding:3px;gap:2px;}
+  .phr button{font-size:12px;padding:4px 13px;border-radius:999px;color:var(--sub);transition:.15s;}
+  .phr button.on{background:#fff;color:var(--violet);font-weight:600;box-shadow:0 2px 8px rgba(42,29,94,.12);}
+  .phr-add{width:24px;height:24px;border-radius:50%;border:1.5px dashed #C9C2E8;color:var(--violet);font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:.15s;}
+  .phr-add:hover{border-color:var(--violet);background:var(--tint);}
+  .linked{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--violet);background:var(--tint);padding:3px 10px;border-radius:999px;}
+  .linked .lk{font-size:10px;}
+
+  .exp-item{border:1px solid var(--line-soft);border-radius:var(--r-md);padding:14px 16px;margin-bottom:12px;background:#FCFBFF;}
+  .exp-item:last-child{margin-bottom:0;}
+  .exp-meta{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .exp-name{font-size:13px;font-weight:600;flex:1;}
+  .exp-date{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;}
+  .switch{position:relative;width:34px;height:20px;background:#D8D3EE;border-radius:999px;transition:.2s;flex-shrink:0;}
+  .switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s;}
+  .switch.on{background:var(--violet);}
+  .switch.on::after{left:16px;}
+
+  .bullet{font-size:13px;line-height:1.75;color:var(--ink);padding:8px 12px;border-radius:8px;background:#fff;border:1px solid var(--line-soft);margin-bottom:8px;display:flex;gap:8px;}
+  .bullet::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--violet);flex-shrink:0;margin-top:9px;}
+  .bullet:focus-within{border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,92,252,.12);}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.05em;margin-bottom:6px;}
+  .field input,.field textarea{width:100%;font-size:13px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);transition:.15s;outline:none;resize:vertical;}
+  .field input:focus,.field textarea:focus{border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,92,252,.12);}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+  .add-row{display:flex;gap:10px;padding:4px 4px 0;}
+  .add-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:500;color:var(--violet);background:var(--tint);border-radius:10px;padding:11px;transition:.15s;}
+  .add-btn:hover{background:#E3DEFC;}
+  .add-btn.ghost{background:#fff;border:1.5px dashed #C9C2E8;color:var(--sub);}
+  .add-btn.ghost:hover{color:var(--violet);border-color:var(--violet);}
+
+  /* 右侧预览 */
+  .pv-col{position:sticky;top:84px;}
+  .pv-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .pv-bar .t{font-size:12px;color:var(--sub);}
+  .pv-bar .scale{margin-left:auto;display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .pv-bar .scale button{font-size:11px;padding:5px 10px;color:var(--sub);}
+  .pv-bar .scale button.on{background:var(--tint);color:var(--violet);font-weight:600;}
+  .desk{background:linear-gradient(160deg,#EAE6F8,#F4F2FB 60%);border-radius:20px;padding:36px;display:flex;justify-content:center;position:relative;overflow:hidden;}
+  .desk::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(124,92,252,.13) 1px,transparent 1px);background-size:18px 18px;}
+  .paper{position:relative;background:#fff;width:100%;max-width:560px;aspect-ratio:1/1.414;box-shadow:var(--shadow-paper);border-radius:3px;padding:44px 46px;font-size:11px;line-height:1.65;color:#222;}
+  .paper h1{font-size:21px;font-weight:700;text-align:center;letter-spacing:.06em;}
+  .paper .pinfo{text-align:center;color:#666;font-size:10px;margin-top:7px;letter-spacing:.02em;}
+  .paper h4{font-size:11.5px;font-weight:700;margin:16px 0 6px;padding-bottom:4px;border-bottom:1.5px solid #222;letter-spacing:.08em;}
+  .paper .pi{display:flex;justify-content:space-between;font-size:10.5px;font-weight:600;margin-top:7px;}
+  .paper .pi span:last-child{color:#777;font-weight:400;font-size:10px;}
+  .paper ul{margin:4px 0 0 14px;}
+  .paper li{font-size:10px;color:#444;margin-top:2px;}
+  .pv-toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--violet-ink);color:#fff;font-size:12px;padding:9px 18px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow-pop);z-index:5;}
+  .pv-toast button{color:#B8AEF0;font-size:12px;font-weight:600;}
+  .pv-toast button:hover{color:#fff;}
+
+  /* ============ 首页 Dashboard ============ */
+  .dash{max-width:1120px;margin:0 auto;padding:52px 28px 140px;}
+  .dash-head{display:flex;align-items:flex-end;gap:20px;margin-bottom:36px;}
+  .dash-head h1{font-size:30px;font-weight:700;letter-spacing:-.02em;}
+  .dash-head p{font-size:13px;color:var(--sub);margin-top:6px;}
+  .dash-head .btn{margin-left:auto;}
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px;}
+  .rcard{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--shadow-card);overflow:hidden;transition:transform .2s,box-shadow .2s;cursor:pointer;}
+  .rcard:hover{transform:translateY(-4px);box-shadow:var(--shadow-pop);}
+  .rcard-thumb{aspect-ratio:4/2.9;background:linear-gradient(150deg,var(--tint),#F8F7FE);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .rcard-thumb::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(124,92,252,.12) 1px,transparent 1px);background-size:16px 16px;}
+  .mini-paper{width:44%;aspect-ratio:1/1.35;background:#fff;border-radius:2px;box-shadow:0 6px 18px rgba(42,29,94,.14);padding:8% 9%;transform:rotate(-1.5deg);transition:transform .25s;}
+  .rcard:hover .mini-paper{transform:rotate(0deg) scale(1.04);}
+  .mini-paper .mp-line{height:3px;border-radius:2px;background:#E3E0EE;margin-bottom:5px;}
+  .mini-paper .mp-line.w60{width:60%;}.mini-paper .mp-line.w80{width:80%;}.mini-paper .mp-line.w40{width:40%;}
+  .mini-paper .mp-head{height:5px;border-radius:2px;background:var(--violet);width:46%;margin:0 auto 8px;}
+  .mini-paper .mp-sec{height:4px;border-radius:2px;background:#CFC9E8;width:34%;margin:9px 0 5px;}
+  .rcard-body{padding:15px 18px 16px;}
+  .rcard-body h3{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;}
+  .rcard-body .meta{font-size:11.5px;color:var(--faint);margin-top:5px;}
+  .rcard-tags{display:flex;gap:6px;margin-top:11px;}
+  .tag-violet{background:var(--tint);color:var(--violet);}
+  .tag-green{background:rgba(34,176,125,.1);color:var(--green);}
+  .rcard.new{border:1.5px dashed #C9C2E8;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:250px;color:var(--sub);transition:.2s;}
+  .rcard.new:hover{border-color:var(--violet);color:var(--violet);background:rgba(238,235,253,.4);transform:none;box-shadow:none;}
+  .rcard.new .plus{width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--violet);font-size:22px;display:flex;align-items:center;justify-content:center;}
+  .dash-sec{margin-top:52px;}
+  .dash-sec h2{font-size:17px;font-weight:700;margin-bottom:4px;}
+  .dash-sec .sub{font-size:12.5px;color:var(--sub);margin-bottom:20px;}
+  .explist{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--shadow-card);overflow:hidden;}
+  .exprow{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line-soft);transition:background .15s;cursor:pointer;}
+  .exprow:last-child{border-bottom:none;}
+  .exprow:hover{background:#FBFAFF;}
+  .exp-ico{width:36px;height:36px;border-radius:10px;background:var(--tint);color:var(--violet);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+  .exprow .n{font-size:13.5px;font-weight:600;}
+  .exprow .d{font-size:11.5px;color:var(--faint);margin-top:2px;}
+  .exprow .used{margin-left:auto;font-size:11px;color:var(--sub);display:flex;align-items:center;gap:5px;}
+  .exprow .used b{color:var(--violet);font-weight:600;}
+
+  @media (max-width:1100px){.editor-wrap{grid-template-columns:1fr;}.pv-col{position:static;}}
+</style>
+</head>
+<body>
+
+<div class="dock">
+  <button class="on" onclick="showPage('editor',this)">编辑器</button>
+  <button onclick="showPage('dash',this)">首页 Dashboard</button>
+</div>
+<div class="docknote">静态样张 · 非真实数据</div>
+
+<!-- ==================== 编辑器页 ==================== -->
+<div class="page on" id="page-editor">
+  <div class="topbar"><div class="topbar-in">
+    <div class="logo"><div class="logo-mark">R</div>ResumeKit</div>
+    <div class="crumb">简历 / <b>腾讯 · 产品策划</b></div>
+    <div class="savestate"><span class="dot"></span>已保存</div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm">预览 PDF</button>
+      <button class="btn btn-primary btn-sm">导出</button>
+      <div class="avatar">L</div>
+    </div>
+  </div></div>
+
+  <div class="editor-wrap">
+    <div class="ed-col">
+      <div class="ed-tip">点击板块展开编辑，右侧实时预览 · <kbd>Ctrl+S</kbd> 保存</div>
+
+      <!-- 基本信息（折叠态） -->
+      <div class="sec">
+        <div class="sec-head">
+          <div class="sec-ico">◈</div>
+          <div class="sec-title"><h3>基本信息</h3><p>李明文 · 138****8888 · limingwen@xx.com · 求职意向：产品经理</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+      </div>
+
+      <!-- 实习经历（展开态） -->
+      <div class="sec open">
+        <div class="sec-head">
+          <div class="sec-ico">✦</div>
+          <div class="sec-title"><h3>实习经历</h3><p>2 段经历 · 展示 2 段</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="exp-item">
+            <div class="exp-meta">
+              <span class="exp-name">字节跳动 · 产品运营实习生</span>
+              <span class="exp-date">2025.06 – 2025.09</span>
+              <div class="switch on"></div>
+            </div>
+            <div class="phr-row">
+              <span class="phr-label">写法</span>
+              <div class="phr">
+                <button class="on">默认</button><button>产品向</button><button>运营向</button>
+              </div>
+              <button class="phr-add" title="新建写法">+</button>
+              <span class="linked"><span class="lk">⛓</span>已关联 · 也用于「字节跳动」</span>
+            </div>
+            <div class="bullet">负责短视频内容生态运营，搭建创作者分层体系，覆盖 2w+ 创作者，月均内容供给提升 34%</div>
+            <div class="bullet">主导策划 3 次平台级活动，单次活动 DAU 峰值提升 12%，沉淀活动复盘 SOP 在部门内推广</div>
+            <div class="bullet">通过 SQL 搭建数据看板监控核心指标，定位内容消费漏斗瓶颈，推动完播率优化 8%</div>
+          </div>
+          <div class="exp-item">
+            <div class="exp-meta">
+              <span class="exp-name">腾讯 · 产品策划实习生</span>
+              <span class="exp-date">2024.12 – 2025.05</span>
+              <div class="switch on"></div>
+            </div>
+            <div class="phr-row">
+              <span class="phr-label">写法</span>
+              <div class="phr"><button class="on">默认</button></div>
+              <button class="phr-add">+</button>
+            </div>
+            <div class="bullet">参与微信搜一搜垂类需求调研，输出竞品分析报告，2 项建议被采纳进入排期</div>
+            <div class="bullet">跟进搜索问答功能从 0 到 1 上线，协调设计、研发、测试 12 人团队，按期交付</div>
+          </div>
+          <div class="add-row">
+            <button class="add-btn">＋ 从我的经历添加</button>
+            <button class="add-btn ghost">✎ 新写一段</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 项目经历（折叠态） -->
+      <div class="sec">
+        <div class="sec-head">
+          <div class="sec-ico">◇</div>
+          <div class="sec-title"><h3>项目经历</h3><p>3 段经历 · 展示 2 段</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+      </div>
+
+      <!-- 教育经历（折叠态） -->
+      <div class="sec">
+        <div class="sec-head">
+          <div class="sec-ico">▣</div>
+          <div class="sec-title"><h3>教育经历</h3><p>中南财经政法大学 · 信息管理与信息系统 · 本科 2022–2026</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+      </div>
+
+      <!-- 个人总结（展开态） -->
+      <div class="sec open">
+        <div class="sec-head">
+          <div class="sec-ico">✍</div>
+          <div class="sec-title"><h3>个人总结</h3><p>写法：产品向</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="phr-row">
+            <span class="phr-label">写法</span>
+            <div class="phr"><button>默认</button><button class="on">产品向</button></div>
+            <button class="phr-add">+</button>
+          </div>
+          <div class="field"><textarea rows="4">3 段一线互联网产品实习，熟悉内容生态与搜索业务；数据驱动决策，能独立用 SQL 验证假设；主导过 0 到 1 功能上线，具备跨团队推进能力。</textarea></div>
+        </div>
+      </div>
+
+      <!-- 技能特长（折叠态） -->
+      <div class="sec">
+        <div class="sec-head">
+          <div class="sec-ico">✧</div>
+          <div class="sec-title"><h3>技能特长</h3><p>SQL · Figma · Axure · Python · CET-6 560</p></div>
+          <span class="sec-arrow">▾</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 预览列 -->
+    <div class="pv-col">
+      <div class="pv-bar">
+        <span class="t">A4 实时预览</span>
+        <div class="scale"><button class="on">适应</button><button>100%</button></div>
+      </div>
+      <div class="desk">
+        <div class="paper">
+          <h1>李明文</h1>
+          <div class="pinfo">138-0000-8888 · limingwen@xx.com · 求职意向：产品经理</div>
+          <h4>教育经历</h4>
+          <div class="pi"><span>中南财经政法大学 · 信息管理与信息系统（本科）</span><span>2022.09 – 2026.06</span></div>
+          <ul><li>主修：数据结构、数据库系统、信息系统设计 · GPA 3.6/4.0</li></ul>
+          <h4>实习经历</h4>
+          <div class="pi"><span>字节跳动 · 产品运营实习生</span><span>2025.06 – 2025.09</span></div>
+          <ul>
+            <li>负责短视频内容生态运营，搭建创作者分层体系，覆盖 2w+ 创作者，月均内容供给提升 34%</li>
+            <li>主导策划 3 次平台级活动，单次活动 DAU 峰值提升 12%，沉淀活动复盘 SOP 在部门内推广</li>
+            <li>通过 SQL 搭建数据看板监控核心指标，定位内容消费漏斗瓶颈，推动完播率优化 8%</li>
+          </ul>
+          <div class="pi"><span>腾讯 · 产品策划实习生</span><span>2024.12 – 2025.05</span></div>
+          <ul>
+            <li>参与微信搜一搜垂类需求调研，输出竞品分析报告，2 项建议被采纳进入排期</li>
+            <li>跟进搜索问答功能从 0 到 1 上线，协调设计、研发、测试 12 人团队，按期交付</li>
+          </ul>
+          <h4>个人总结</h4>
+          <ul><li>3 段一线互联网产品实习，熟悉内容生态与搜索业务；数据驱动决策，能独立用 SQL 验证假设</li></ul>
+          <h4>技能特长</h4>
+          <ul><li>SQL · Figma · Axure · Python（数据分析）· CET-6 560</li></ul>
+        </div>
+        <div class="pv-toast">已切换到「默认」写法<button>撤销</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 首页 ==================== -->
+<div class="page" id="page-dash">
+  <div class="topbar"><div class="topbar-in">
+    <div class="logo"><div class="logo-mark">R</div>ResumeKit</div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm">我的经历</button>
+      <button class="btn btn-ghost btn-sm">设置</button>
+      <div class="avatar">L</div>
+    </div>
+  </div></div>
+
+  <div class="dash">
+    <div class="dash-head">
+      <div>
+        <h1>我的简历</h1>
+        <p>一份经历库，多种写法，为每个岗位定向组合</p>
+      </div>
+      <button class="btn btn-primary">＋ 新建简历</button>
+    </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <div class="rcard-thumb"><div class="mini-paper">
+          <div class="mp-head"></div>
+          <div class="mp-line w60" style="margin:0 auto 10px"></div>
+          <div class="mp-sec"></div><div class="mp-line"></div><div class="mp-line w80"></div>
+          <div class="mp-sec"></div><div class="mp-line"></div><div class="mp-line w80"></div><div class="mp-line w60"></div>
+          <div class="mp-sec"></div><div class="mp-line w80"></div><div class="mp-line w40"></div>
+        </div></div>
+        <div class="rcard-body">
+          <h3>腾讯 · 产品策划</h3>
+          <div class="meta">12 月 15 日编辑 · 已导出 PDF</div>
+          <div class="rcard-tags"><span class="chip tag-violet">7 段经历</span><span class="chip tag-green">已投递</span></div>
+        </div>
+      </div>
+      <div class="rcard">
+        <div class="rcard-thumb"><div class="mini-paper">
+          <div class="mp-head"></div>
+          <div class="mp-line w60" style="margin:0 auto 10px"></div>
+          <div class="mp-sec"></div><div class="mp-line w80"></div><div class="mp-line"></div>
+          <div class="mp-sec"></div><div class="mp-line"></div><div class="mp-line w60"></div>
+        </div></div>
+        <div class="rcard-body">
+          <h3>字节跳动 · 产品运营</h3>
+          <div class="meta">12 月 14 日编辑</div>
+          <div class="rcard-tags"><span class="chip tag-violet">6 段经历</span></div>
+        </div>
+      </div>
+      <div class="rcard new">
+        <div class="plus">＋</div>
+        <div style="font-size:13px;font-weight:500">新建简历</div>
+        <div style="font-size:11px;color:var(--faint)">可勾选已有经历直接带入</div>
+      </div>
+    </div>
+
+    <div class="dash-sec">
+      <h2>我的经历库</h2>
+      <div class="sub">经历在所有简历间共享，改一处、处处更新</div>
+      <div class="explist">
+        <div class="exprow">
+          <div class="exp-ico">✦</div>
+          <div><div class="n">字节跳动 · 产品运营实习生</div><div class="d">2025.06 – 2025.09 · 3 种写法</div></div>
+          <div class="used">用于 <b>2 份简历</b></div>
+        </div>
+        <div class="exprow">
+          <div class="exp-ico">✦</div>
+          <div><div class="n">腾讯 · 产品策划实习生</div><div class="d">2024.12 – 2025.05 · 1 种写法</div></div>
+          <div class="used">用于 <b>1 份简历</b></div>
+        </div>
+        <div class="exprow">
+          <div class="exp-ico">◇</div>
+          <div><div class="n">校园二手交易平台 · 独立产品负责人</div><div class="d">2024.03 – 2024.11 · 2 种写法</div></div>
+          <div class="used">用于 <b>2 份简历</b></div>
+        </div>
+        <div class="exprow">
+          <div class="exp-ico">◇</div>
+          <div><div class="n">全国大学生电子商务竞赛 · 队长</div><div class="d">2024.04 – 2024.06 · 1 种写法</div></div>
+          <div class="used">用于 <b>1 份简历</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('page-'+name).classList.add('on');
+  document.querySelectorAll('.dock button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.sec-head').forEach(h=>{
+  h.addEventListener('click',()=>h.parentElement.classList.toggle('open'));
+});
+document.querySelectorAll('.switch').forEach(s=>{
+  s.addEventListener('click',e=>{e.stopPropagation();s.classList.toggle('on');});
+});
+document.querySelectorAll('.phr').forEach(p=>{
+  p.querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click',e=>{
+      e.stopPropagation();
+      p.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+    });
+  });
+});
+</script>
+</body>
+</html>

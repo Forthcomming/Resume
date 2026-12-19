@@ -17,10 +17,7 @@ interface DashboardResumeListProps {
 export function DashboardResumeList({
   serverResumes,
 }: DashboardResumeListProps) {
-  const [merged, setMerged] = useState(() => {
-    const local = readLocalResumeIndex();
-    return mergeResumeLists(serverResumes, local);
-  });
+  const [merged, setMerged] = useState(() => mergeResumeLists(serverResumes, []));
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
 
   const refresh = useCallback(() => {
@@ -49,7 +46,7 @@ export function DashboardResumeList({
   return (
     <>
       <p className="mt-1.5 text-[12px] text-ink-muted">
-        共 {visible.length} 份简历 · 上次编辑 今天
+        共 {visible.length} 份简历
       </p>
       <div className="mt-4">
         <ResumeGrid

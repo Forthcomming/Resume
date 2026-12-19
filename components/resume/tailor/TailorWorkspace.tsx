@@ -46,6 +46,8 @@ interface TailorWorkspaceProps {
   cloudBacked: boolean;
 }
 
+const MIN_JOB_DESCRIPTION_LENGTH = 80;
+
 const COVERAGE_STYLE = {
   covered: { label: "已覆盖", className: "bg-emerald-50 text-emerald-700" },
   weak: { label: "可加强", className: "bg-amber-50 text-amber-700" },
@@ -118,8 +120,8 @@ export function TailorWorkspace({
       setError("请填写目标岗位");
       return;
     }
-    if (jobDescription.trim().length < 80) {
-      setError("请粘贴完整 JD（至少 80 字），才能提取可靠的岗位要求");
+    if (jobDescription.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
+      setError(`请粘贴至少 ${MIN_JOB_DESCRIPTION_LENGTH} 字的岗位描述`);
       return;
     }
     setLoading(true);
@@ -209,7 +211,7 @@ export function TailorWorkspace({
         `针对${jobTitle}岗位重新改写这条经历。目标：${action.reason}。只使用原文已有事实与数据，不得虚构。`
       );
       const suggestion = getSuggestedBullet(result.suggested, action);
-      if (!suggestion) throw new Error("AI 未返回有效 Bullet");
+      if (!suggestion) throw new Error("AI 未返回有效要点");
       setPlan((current) =>
         current
           ? {
@@ -280,7 +282,7 @@ export function TailorWorkspace({
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-ink-muted">
-        <Loader2 className="mr-2 animate-spin" size={16} /> 正在读取母版…
+        <Loader2 className="mr-2 animate-spin" size={16} /> 正在读取简历…
       </div>
     );
   }
@@ -289,7 +291,7 @@ export function TailorWorkspace({
     return (
       <div className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
         <CircleDashed size={30} className="text-ink-muted" />
-        <h1 className="mt-4 text-xl font-semibold text-ink">未找到母版内容</h1>
+        <h1 className="mt-4 text-xl font-semibold text-ink">未找到简历内容</h1>
         <p className="mt-2 text-sm text-ink-muted">返回编辑器保存一次后再生成适配方案。</p>
         <Link href={`/resume/${resumeId}`} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm text-white">
           返回编辑器
@@ -310,7 +312,7 @@ export function TailorWorkspace({
             <ArrowLeft size={16} />
           </Link>
           <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center">
-            <p className="text-sm font-semibold text-ink">JD定向修改简历</p>
+            <p className="text-sm font-semibold text-ink">按岗位定制简历</p>
           </div>
         </div>
       </header>
@@ -335,11 +337,15 @@ export function TailorWorkspace({
                   <input value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} placeholder="如：AI 产品经理" className="glass-control mt-2 h-11 w-full rounded-xl px-4 font-normal outline-none focus:ring-2 focus:ring-ink/10" />
                 </label>
               </div>
-              <label className="block space-y-2 text-sm font-medium text-ink">
-                岗位 JD
-                <textarea value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} rows={12} placeholder="粘贴完整岗位描述。内容越完整，证据匹配和版本推荐越可靠。" className="glass-control mt-2 w-full resize-y rounded-2xl px-4 py-3 font-normal leading-relaxed outline-none focus:ring-2 focus:ring-ink/10" />
-              </label>
-              {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+              <div className="space-y-2">
+                <label htmlFor="job-description" className="block text-sm font-medium text-ink">岗位描述</label>
+                <textarea id="job-description" aria-describedby="job-description-hint" value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} rows={8} placeholder="粘贴招聘信息中的岗位职责和任职要求" className="glass-control w-full resize-y rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-ink/10" />
+                <div className="flex flex-wrap justify-between gap-x-3 text-xs text-ink-muted">
+                  <p id="job-description-hint">至少 {MIN_JOB_DESCRIPTION_LENGTH} 字</p>
+                  <span className="tabular-nums">已输入 {jobDescription.trim().length} 字</span>
+                </div>
+              </div>
+              {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
               <button type="button" onClick={() => void generatePlan()} disabled={loading} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-semibold text-white transition hover:bg-[#26384a] disabled:opacity-60">
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 {loading ? "正在梳理岗位要求与经历证据…" : "生成适配方案"}
@@ -354,7 +360,7 @@ export function TailorWorkspace({
                   <p className="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted">适配方案</p>
                   <h1 className="mt-1 text-2xl font-semibold text-ink">{plan.companyName ? `${plan.companyName} · ` : ""}{plan.jobTitle}</h1>
                 </div>
-                <button type="button" onClick={() => { setPlan(null); setError(""); }} className="text-sm text-ink-muted hover:text-ink">修改 JD</button>
+                <button type="button" onClick={() => { setPlan(null); setError(""); }} className="text-sm text-ink-muted hover:text-ink">修改岗位信息</button>
               </div>
 
               <section className="glass-panel rounded-3xl p-5 sm:p-6">
@@ -366,7 +372,7 @@ export function TailorWorkspace({
                     return (
                       <article key={requirement.id} className="rounded-2xl border border-ink-soft/10 bg-white/65 p-4">
                         <div className="flex items-start justify-between gap-3">
-                          <div><h3 className="text-sm font-semibold text-ink">{requirement.title}</h3><p className="mt-1 text-xs leading-relaxed text-ink-muted">JD 原文：“{requirement.jdQuote}”</p></div>
+                          <div><h3 className="text-sm font-semibold text-ink">{requirement.title}</h3><p className="mt-1 text-xs leading-relaxed text-ink-muted">岗位描述原文：“{requirement.jdQuote}”</p></div>
                           <span className={clsx("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium", coverage.className)}>{coverage.label}</span>
                         </div>
                         {evidence.length ? (
@@ -390,27 +396,27 @@ export function TailorWorkspace({
                   const title = action.type === "set_entry_enabled"
                     ? `${action.enabled ? "启用" : "隐藏"}经历「${label || "未命名经历"}」`
                     : action.type === "switch_entry_version"
-                      ? `切换「${label || "未命名经历"}」的版本`
+                      ? `切换「${label || "未命名经历"}」的写法`
                       : action.type === "switch_section_version"
-                        ? `切换${DEFAULT_SECTION_LABELS[action.sectionId]}版本`
-                        : `改写${DEFAULT_SECTION_LABELS[action.sectionId]} Bullet`;
+                        ? `切换${DEFAULT_SECTION_LABELS[action.sectionId]}写法`
+                        : `改写${DEFAULT_SECTION_LABELS[action.sectionId]}要点`;
                   return (
                     <article key={action.id} className={clsx("rounded-2xl border p-4 transition", checked ? "border-ink/20 bg-white/80" : "border-ink-soft/10 bg-white/35")}>
                       <div className="flex items-start gap-3">
                         <button type="button" onClick={() => toggleAction(action)} className={clsx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", checked ? "border-ink bg-ink text-white" : "border-ink-soft/30 bg-white")} aria-label={checked ? "取消此调整" : "选择此调整"}>{checked ? <Check size={13} /> : null}</button>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-ink">{title}</p>{action.type === "rewrite_entry_bullet" ? <button type="button" onClick={() => void retryRewrite(action)} disabled={Boolean(retryingId)} className="flex items-center gap-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"><RefreshCw size={12} className={retryingId === action.id ? "animate-spin" : ""} />换一个</button> : null}</div>
-                          {action.type === "switch_entry_version" ? <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted"><span className="rounded-lg bg-slate-100 px-2 py-1">当前版本</span><ArrowRight size={13} /><span className="rounded-lg bg-blue-50 px-2 py-1 font-medium text-blue-700">{entry?.versions.find((item) => item.id === action.toVersionId)?.name ?? "推荐版本"}</span></div> : null}
-                          {action.type === "switch_section_version" ? <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted"><span className="rounded-lg bg-slate-100 px-2 py-1">当前版本</span><ArrowRight size={13} /><span className="rounded-lg bg-blue-50 px-2 py-1 font-medium text-blue-700">{store.sections[action.sectionId].versions.find((item) => item.id === action.toVersionId)?.name ?? "推荐版本"}</span></div> : null}
+                          {action.type === "switch_entry_version" ? <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted"><span className="rounded-lg bg-slate-100 px-2 py-1">当前写法</span><ArrowRight size={13} /><span className="rounded-lg bg-blue-50 px-2 py-1 font-medium text-blue-700">{entry?.versions.find((item) => item.id === action.toVersionId)?.name ?? "推荐写法"}</span></div> : null}
+                          {action.type === "switch_section_version" ? <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted"><span className="rounded-lg bg-slate-100 px-2 py-1">当前写法</span><ArrowRight size={13} /><span className="rounded-lg bg-blue-50 px-2 py-1 font-medium text-blue-700">{store.sections[action.sectionId].versions.find((item) => item.id === action.toVersionId)?.name ?? "推荐写法"}</span></div> : null}
                           {isRewrite && "original" in action ? <div className="mt-3 grid gap-2"><div className="rounded-xl bg-red-50/70 px-3 py-2 text-xs leading-relaxed text-slate-600"><span className="mr-2 font-medium text-red-600">原</span>{action.original}</div><div className="rounded-xl bg-emerald-50/80 px-3 py-2 text-xs leading-relaxed text-slate-700"><span className="mr-2 font-medium text-emerald-700">新</span>{action.suggested}</div></div> : null}
                           <p className="mt-2 text-xs leading-relaxed text-ink-muted">{action.reason}</p>
                         </div>
                       </div>
                     </article>
                   );
-                })}</div> : <p className="rounded-2xl bg-white/60 p-4 text-sm text-ink-muted">当前版本已能支撑主要要求，暂无必须调整的内容。</p>}
+                })}</div> : <p className="rounded-2xl bg-white/60 p-4 text-sm text-ink-muted">当前简历已能支撑主要要求，暂无必须调整的内容。</p>}
               </section>
-              {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+              {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
             </div>
 
             <aside className="glass-panel sticky top-24 rounded-3xl p-5">

@@ -15,11 +15,16 @@ import {
 import clsx from "clsx";
 import {
   saveLocalResumeContent,
+  saveLocalResumeWorkspace,
   upsertLocalResume,
 } from "@/lib/resume/local-storage";
 import { emptyResumeContent } from "@/lib/resume/content";
-import { emptyResumeAssemblyConfig } from "@/lib/resume/shared-library";
-import { saveResumeAssemblyConfig } from "@/lib/resume/shared-library-storage";
+import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, type SharedSectionLibrary } from "@/lib/resume/shared-library";
+import { readLocalSharedLibrary, saveResumeAssemblyConfig, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
+import { readExperienceLibrary } from "@/app/experiences/actions";
+import { assemblyWithLibraryExperiences, listExperiences } from "@/lib/resume/experience-library";
+import { formatDateRange } from "@/lib/resume/date-display";
+import { initSectionSubVersionsStore } from "@/lib/resume/versions";
 import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 
 interface NewResumeDialogProps {
@@ -49,7 +54,7 @@ function OptionCard({ icon: Icon, title, description, onClick }: OptionCardProps
       onClick={onClick}
       className="solid-panel flex flex-col rounded-card p-5 text-left transition-shadow hover:shadow-card-hover"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-landing-cta/10 text-landing-cta">
+      <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-signal/10 text-signal">
         <Icon size={18} strokeWidth={2} />
       </span>
       <h3 className="mt-3.5 text-[14px] font-medium text-ink">{title}</h3>
@@ -69,6 +74,9 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
   const [dragActive, setDragActive] = useState(false);
   const [title, setTitle] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [library, setLibrary] = useState<SharedSectionLibrary | null>(null);
+  const experiences = library ? listExperiences(library) : [];
+  const [picked, setPicked] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -98,6 +106,12 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
       setDragActive(false);
       setTitle("");
       setErrorMsg("");
+      setPicked([]);
+      const local = readLocalSharedLibrary();
+      setLibrary(local);
+      void readExperienceLibrary()
+        .then((cloud) => cloud && setLibrary(mergeSharedLibraryPreferIncoming(cloud, local)))
+        .catch(() => undefined);
     }
   }, [open]);
 
@@ -133,7 +147,7 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMsg(data?.error || "解析失败，请稍后重试");
+        setErrorMsg(data?.error || "识别失败，请稍后重试");
         setStep("error");
         return;
       }
@@ -143,10 +157,11 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
 
       if (!persisted) {
         try {
-          saveLocalResumeContent(id, content);
-          upsertLocalResume({ id, title: finalTitle });
+          saveLocalResumeWorkspace(id, finalTitle, content, initSectionSubVersionsStore(content));
         } catch {
-          /* ignore quota errors */
+          setErrorMsg("简历已识别，但无法保存在此浏览器。请检查浏览器存储空间后重试。");
+          setStep("error");
+          return;
         }
       }
 
@@ -171,8 +186,10 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     const id = crypto.randomUUID();
     try {
       saveLocalResumeContent(id, emptyResumeContent());
-      // Blank assembly only — do not seed library versions into this resume.
-      saveResumeAssemblyConfig(id, emptyResumeAssemblyConfig());
+      // Only experiences the user ticked are attached; nothing else is seeded.
+      const picks = experiences.filter((entry) => picked.includes(entry.id)).map(({ section, id: entryId }) => ({ section, id: entryId }));
+      if (picks.length && library) writeLocalSharedLibrary(library);
+      saveResumeAssemblyConfig(id, picks.length && library ? assemblyWithLibraryExperiences(library, picks) : emptyResumeAssemblyConfig());
       upsertLocalResume({ id, title: name });
     } catch {
       /* ignore quota errors */
@@ -263,8 +280,8 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
               className={clsx(
                 "glass-control mt-5 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-panel border-2 border-dashed px-6 py-10 text-center transition-colors",
                 dragActive
-                  ? "border-landing-cta bg-landing-cta/5"
-                  : "hover:border-landing-cta/40 hover:bg-white/40"
+                  ? "border-signal bg-signal/5"
+                  : "hover:border-signal/40 hover:bg-white/40"
               )}
             >
               <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-ink/5 text-ink-soft">
@@ -282,7 +299,7 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                   e.stopPropagation();
                   inputRef.current?.click();
                 }}
-                className="mt-1 rounded-full bg-landing-cta px-5 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90"
+                className="mt-1 rounded-full bg-signal px-5 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90"
               >
                 选择文件
               </button>
@@ -331,14 +348,34 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                   if (e.key === "Enter") startScratch();
                 }}
                 placeholder="例如：字节跳动·产品经理"
-                className="glass-control mt-3 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-landing-cta/20"
+                className="glass-control mt-3 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
               />
+
+              {experiences.length > 0 ? (
+                <fieldset className="mt-5">
+                  <legend className="text-[14px] font-semibold text-ink">带入已有经历（可选）</legend>
+                  <p className="mt-1 text-[12px] text-ink-muted">勾选的经历会和其他简历共用，改一处，处处同步。</p>
+                  <div className="mt-2 max-h-48 space-y-1 overflow-auto rounded-[10px] border border-ink-soft/10 bg-white/50 p-2">
+                    {experiences.map((entry) => (
+                      <label key={entry.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink hover:bg-white">
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(entry.id)}
+                          onChange={(e) => setPicked((current) => (e.target.checked ? [...current, entry.id] : current.filter((item) => item !== entry.id)))}
+                        />
+                        <span className="min-w-0 flex-1 truncate">{entry.label || entry.versions.at(-1)?.role || "未命名经历"}</span>
+                        <span className="shrink-0 text-[11px] text-ink-muted">{[entry.section === "work" ? "工作" : "项目", formatDateRange(entry.startDate, entry.endDate)].filter(Boolean).join(" · ")}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
 
               <button
                 type="button"
                 onClick={startScratch}
                 disabled={title.trim().length === 0}
-                className="mt-4 h-11 w-full rounded-lg bg-landing-cta text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-landing-cta/40 disabled:shadow-none disabled:hover:opacity-100"
+                className="mt-4 h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
               >
                 开始编辑
               </button>
@@ -348,7 +385,7 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
 
         {step === "uploading" && (
           <div className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-landing-cta/10 text-landing-cta">
+            <span className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-signal/10 text-signal">
               <Loader2 size={26} strokeWidth={2} className="animate-spin" />
             </span>
             <p className="text-[15px] font-semibold text-ink">上传中...</p>
@@ -361,7 +398,7 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
               <Sparkles size={26} strokeWidth={2} />
             </span>
             <p className="text-[15px] font-semibold text-ink">
-              正在解析简历...
+              正在识别简历内容…
             </p>
           </div>
         )}
@@ -371,9 +408,9 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
             <span className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-red-50 text-red-500">
               <AlertTriangle size={26} strokeWidth={2} />
             </span>
-            <p className="text-[15px] font-semibold text-ink">解析未成功</p>
+            <p className="text-[15px] font-semibold text-ink">识别未成功</p>
             <p className="max-w-[360px] text-[13px] leading-relaxed text-ink-muted">
-              {errorMsg || "解析失败，请稍后重试"}
+              {errorMsg || "识别失败，请稍后重试"}
             </p>
             <div className="mt-1 flex items-center gap-3">
               <button
@@ -382,7 +419,7 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                   setErrorMsg("");
                   setStep("upload");
                 }}
-                className="rounded-full bg-landing-cta px-5 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90"
+                className="rounded-full bg-signal px-5 py-2 text-[13px] font-medium text-white shadow-sm transition-opacity hover:opacity-90"
               >
                 重新上传
               </button>

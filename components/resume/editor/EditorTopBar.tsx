@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, FileText, Check, Download, Loader2, Pencil } from "lucide-react";
+import { isCloudSyncEnabled } from "@/lib/storage/mode";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-export type SaveState = "saving" | "saved" | "error";
+export type SaveState = "saving" | "saved" | "local" | "error" | "unsaved";
 
 export function EditorTopBar({
   title,
-  saveState = "saved",
+  saveState = "local",
   onTitleChange,
   onExportPdf,
   onRetrySave,
@@ -21,6 +23,7 @@ export function EditorTopBar({
   onRetrySave?: () => void;
   exportingPdf?: boolean;
 }) {
+  const cloudConfigured = isCloudSyncEnabled() && isSupabaseConfigured;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,16 +44,16 @@ export function EditorTopBar({
   };
 
   return (
-    <header className="glass-surface no-print flex h-14 shrink-0 items-center gap-3 px-5">
+    <header className="glass-surface no-print flex h-14 shrink-0 items-center gap-1.5 border-b px-2 sm:gap-3 sm:px-5">
       <Link
         href="/dashboard"
         aria-label="返回"
-        className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-fog-soft hover:text-ink"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-fog-soft hover:text-ink"
       >
         <ChevronLeft size={18} strokeWidth={2} />
       </Link>
 
-      <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-ink text-white shadow-sm">
+      <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-signal to-[#9D8BFF] text-white shadow-[0_4px_10px_rgba(124,92,252,0.4)] sm:flex">
         <FileText size={13} strokeWidth={2.5} />
       </span>
 
@@ -84,47 +87,46 @@ export function EditorTopBar({
             <Pencil
               size={13}
               strokeWidth={2}
-              className="shrink-0 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100"
+              className="shrink-0 text-ink-muted transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"
             />
           ) : null}
         </button>
       )}
 
       {saveState === "saving" ? (
-        <span className="ml-1 flex items-center gap-1.5 rounded-full bg-fog-soft/80 px-2.5 py-1 text-[11px] text-ink-muted">
+        <span role="status" className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-fog-soft/80 px-2.5 py-1 text-[11px] text-ink-muted">
           <Loader2 size={12} strokeWidth={2} className="animate-spin" />
-          保存中...
+          保存中…
         </span>
-      ) : saveState === "error" ? (
+      ) : saveState === "error" || saveState === "unsaved" ? (
         <button
           type="button"
           onClick={onRetrySave}
-          title="点击重试"
-          className="ml-1 flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[11px] text-red-600 transition-colors hover:bg-red-100"
+          title={saveState === "error" ? "改动已存在本机，但没能同步到云端，可能是网络断开或登录过期。" : "改动没能保存：本机存储不可用，云端也未写入。请检查网络或浏览器存储空间。"}
+          className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[11px] text-red-600 transition-colors hover:bg-red-100"
         >
           <span className="h-2 w-2 rounded-full bg-red-500" />
-          云端保存失败 · 已留本地
+          {saveState === "error" ? "云端同步失败，已存本机" : "保存失败"} · 点击重试
         </button>
       ) : (
-        <span className="ml-1 flex items-center gap-1.5 rounded-full bg-fog-soft/80 px-2.5 py-1 text-[11px] text-ink-muted">
+        <span role="status" className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-fog-soft/80 px-2.5 py-1 text-[11px] text-ink-muted">
           <Check size={12} strokeWidth={2.5} className="text-accent-green" />
-          已保存
+          {saveState === "saved" && cloudConfigured ? "已保存，已同步到云端" : "已保存在本机"}
         </span>
       )}
-
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={onExportPdf}
           disabled={exportingPdf}
-          className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(15,25,36,0.18)] transition-colors hover:bg-[#1A2D40] disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-lg bg-signal px-2.5 py-2 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep disabled:opacity-60 sm:px-4"
         >
           {exportingPdf ? (
             <Loader2 size={15} strokeWidth={2} className="animate-spin" />
           ) : (
             <Download size={15} strokeWidth={2} />
           )}
-          {exportingPdf ? "导出中…" : "导出 PDF"}
+          {exportingPdf ? "生成中…" : "下载 PDF"}
         </button>
       </div>
     </header>

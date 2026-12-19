@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResumeKit 视觉灵感板</title>
+<style>
+  :root { --ink:#181610; --paper:#faf8f4; --line:#e5e0d6; --accent:#c8391f; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--paper); color:var(--ink); font-family:"Georgia","Songti SC","SimSun",serif; padding:0 32px 120px; }
+  header { padding:56px 0 24px; border-bottom:1px solid var(--ink); margin-bottom:8px; }
+  header h1 { font-size:34px; font-weight:400; letter-spacing:.02em; }
+  header p { margin-top:10px; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; font-size:13px; color:#6b6558; line-height:1.8; }
+  nav { position:sticky; top:0; z-index:10; background:var(--paper); padding:14px 0; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  nav a, nav button { font-size:12px; letter-spacing:.08em; padding:6px 14px; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--ink); background:#fff; cursor:pointer; }
+  nav a:hover, nav button:hover { border-color:var(--ink); }
+  nav .favcount { margin-left:auto; font-size:12px; color:var(--accent); }
+  section { margin-top:48px; }
+  h2 { font-size:20px; font-weight:400; margin-bottom:20px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h2 .gnum { font-family:-apple-system,sans-serif; font-size:11px; letter-spacing:.15em; border:1px solid var(--ink); padding:2px 8px; border-radius:999px; }
+  h2 small { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; font-size:12px; color:#8a8375; font-weight:400; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:4px; overflow:hidden; transition:transform .18s ease, box-shadow .18s ease, opacity .3s; }
+  .card:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(24,22,16,.10); }
+  .imgwrap { aspect-ratio:4/3; overflow:hidden; background:#eee; cursor:zoom-in; }
+  .imgwrap img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .3s ease; }
+  .imgwrap:hover img { transform:scale(1.03); }
+  figcaption { display:flex; align-items:center; gap:10px; padding:10px 14px; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .t { font-size:13px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  figcaption a { font-size:11px; color:#8a8375; text-decoration:none; }
+  figcaption a:hover { color:var(--accent); }
+  .fav { border:none; background:none; font-size:18px; cursor:pointer; color:#c9c2b4; line-height:1; padding:2px; }
+  .fav.on { color:var(--accent); }
+  .card.isfav { outline:2px solid var(--accent); outline-offset:-2px; }
+  body.onlyfav .card:not(.isfav) { display:none; }
+  #lb { position:fixed; inset:0; background:rgba(24,22,16,.92); z-index:100; display:none; align-items:center; justify-content:center; cursor:zoom-out; }
+  #lb img { max-width:92vw; max-height:92vh; box-shadow:0 24px 80px rgba(0,0,0,.5); }
+  #lb.open { display:flex; }
+  #compare { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:50; background:var(--ink); color:var(--paper); padding:10px 20px; border-radius:999px; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; font-size:12px; display:none; gap:14px; align-items:center; }
+  #compare.show { display:flex; }
+  #compare button { background:var(--accent); border:none; color:#fff; padding:5px 14px; border-radius:999px; cursor:pointer; font-size:12px; }
+  #cmp { position:fixed; inset:0; background:var(--paper); z-index:90; display:none; overflow:auto; padding:32px; }
+  #cmp.open { display:block; }
+  #cmp .row { display:flex; gap:16px; flex-wrap:wrap; }
+  #cmp .row img { flex:1 1 300px; max-width:48%; border:1px solid var(--line); }
+  #cmp .close { position:fixed; top:20px; right:24px; z-index:95; background:var(--ink); color:#fff; border:none; padding:8px 18px; border-radius:999px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ResumeKit 视觉灵感板</h1>
+  <p>用法：点 ♡ 收藏你喜欢的（可多个，存在本地浏览器）→ 点「只看收藏」集中对比 → 点图片放大。看完告诉我你收藏了哪几张、喜欢它们什么，我们以此为方向打磨。</p>
+</header>
+<nav>
+  <a href="#gR">竞品</a><a href="#gE">Editorial 编辑风</a><a href="#gD">Dark 暗色风</a>
+  <button onclick="document.body.classList.toggle('onlyfav');this.textContent=document.body.classList.contains('onlyfav')?'查看全部':'只看收藏'">只看收藏</button>
+  <button onclick="openCompare()">对比收藏</button>
+  <span class="favcount" id="favcount"></span>
+</nav>
+<section id="gR"><h2><span class="gnum">R</span>简历工具同类产品（直接竞品参考）<small>同类产品在怎么做 —— 注意哪些看起来「模板感」，哪些有记忆点</small></h2><div class="grid"><figure class="card" data-id="r01">
+  <div class="imgwrap"><img loading="lazy" src="img/r01.png" alt="Resume Builder · Home Screen & CV Creation" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r01',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume Builder · Home Screen & CV Creation</span>
+    <a href="https://dribbble.com/shots/27883561" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r02">
+  <div class="imgwrap"><img loading="lazy" src="img/r02.png" alt="Rezume - AI-powered Resume Builder App" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r02',this)" title="收藏">&#9825;</button>
+    <span class="t">Rezume - AI-powered Resume Builder App</span>
+    <a href="https://dribbble.com/shots/26113174" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r03">
+  <div class="imgwrap"><img loading="lazy" src="img/r03.png" alt="Rezume - Create Resume with AI" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r03',this)" title="收藏">&#9825;</button>
+    <span class="t">Rezume - Create Resume with AI</span>
+    <a href="https://dribbble.com/shots/26214475" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r04">
+  <div class="imgwrap"><img loading="lazy" src="img/r04.png" alt="AI Resume Builder Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r04',this)" title="收藏">&#9825;</button>
+    <span class="t">AI Resume Builder Dashboard</span>
+    <a href="https://dribbble.com/shots/26848534" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r05">
+  <div class="imgwrap"><img loading="lazy" src="img/r05.png" alt="AI Resume Builder Landing Page" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r05',this)" title="收藏">&#9825;</button>
+    <span class="t">AI Resume Builder Landing Page</span>
+    <a href="https://dribbble.com/shots/26840201" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r06">
+  <div class="imgwrap"><img loading="lazy" src="img/r06.png" alt="Forma - Resume Creation" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r06',this)" title="收藏">&#9825;</button>
+    <span class="t">Forma - Resume Creation</span>
+    <a href="https://dribbble.com/shots/26886843" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r07">
+  <div class="imgwrap"><img loading="lazy" src="img/r07.png" alt="Rezume - About Us Page" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r07',this)" title="收藏">&#9825;</button>
+    <span class="t">Rezume - About Us Page</span>
+    <a href="https://dribbble.com/shots/26681249" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r08">
+  <div class="imgwrap"><img loading="lazy" src="img/r08.png" alt="Resume Builder (outcrowd)" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r08',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume Builder (outcrowd)</span>
+    <a href="https://dribbble.com/shots/20728028" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r09">
+  <div class="imgwrap"><img loading="lazy" src="img/r09.png" alt="Forma - Templates Library" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r09',this)" title="收藏">&#9825;</button>
+    <span class="t">Forma - Templates Library</span>
+    <a href="https://dribbble.com/shots/27088560" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r10">
+  <div class="imgwrap"><img loading="lazy" src="img/r10.png" alt="Resume builder" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r10',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume builder</span>
+    <a href="https://dribbble.com/shots/23179593" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r11">
+  <div class="imgwrap"><img loading="lazy" src="img/r11.png" alt="AI Resume Builder" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r11',this)" title="收藏">&#9825;</button>
+    <span class="t">AI Resume Builder</span>
+    <a href="https://dribbble.com/shots/26588462" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r12">
+  <div class="imgwrap"><img loading="lazy" src="img/r12.jpg" alt="ProFitCV AI resume builder" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r12',this)" title="收藏">&#9825;</button>
+    <span class="t">ProFitCV AI resume builder</span>
+    <a href="https://dribbble.com/shots/26526874" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r13">
+  <div class="imgwrap"><img loading="lazy" src="img/r13.jpg" alt="Resume Builder" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r13',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume Builder</span>
+    <a href="https://dribbble.com/shots/26978260" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r14">
+  <div class="imgwrap"><img loading="lazy" src="img/r14.png" alt="ai.res Mobile App" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r14',this)" title="收藏">&#9825;</button>
+    <span class="t">ai.res Mobile App</span>
+    <a href="https://dribbble.com/shots/27941403" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r15">
+  <div class="imgwrap"><img loading="lazy" src="img/r15.png" alt="Rezume - Pricing Page" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r15',this)" title="收藏">&#9825;</button>
+    <span class="t">Rezume - Pricing Page</span>
+    <a href="https://dribbble.com/shots/26627232" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r16">
+  <div class="imgwrap"><img loading="lazy" src="img/r16.jpg" alt="AI Smart Resume Builder Mobile" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r16',this)" title="收藏">&#9825;</button>
+    <span class="t">AI Smart Resume Builder Mobile</span>
+    <a href="https://dribbble.com/shots/26850057" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r17">
+  <div class="imgwrap"><img loading="lazy" src="img/r17.jpg" alt="Resume Builder (dark)" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r17',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume Builder (dark)</span>
+    <a href="https://dribbble.com/shots/25379477" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r18">
+  <div class="imgwrap"><img loading="lazy" src="img/r18.png" alt="Forma - Resume Builder AI Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r18',this)" title="收藏">&#9825;</button>
+    <span class="t">Forma - Resume Builder AI Dashboard</span>
+    <a href="https://dribbble.com/shots/26726220" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r19">
+  <div class="imgwrap"><img loading="lazy" src="img/r19.png" alt="Resume Builder" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r19',this)" title="收藏">&#9825;</button>
+    <span class="t">Resume Builder</span>
+    <a href="https://dribbble.com/shots/14029977" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r20">
+  <div class="imgwrap"><img loading="lazy" src="img/r20.png" alt="Ai CV Builder SaaS Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r20',this)" title="收藏">&#9825;</button>
+    <span class="t">Ai CV Builder SaaS Dashboard</span>
+    <a href="https://dribbble.com/shots/27023228" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="r21">
+  <div class="imgwrap"><img loading="lazy" src="img/r21.png" alt="Kindley - Resume Builder Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('r21',this)" title="收藏">&#9825;</button>
+    <span class="t">Kindley - Resume Builder Dashboard</span>
+    <a href="https://dribbble.com/shots/24475271-Kindley-Resume-Builder-Dashboard" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure></div></section><section id="gE"><h2><span class="gnum">E</span>Editorial 编辑排版风（方向 A）<small>方向 A 候选：衬线标题、细线、大留白、纸张感</small></h2><div class="grid"><figure class="card" data-id="e01">
+  <div class="imgwrap"><img loading="lazy" src="img/e01.png" alt="Editorial Web Design—Investigative Journalism" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e01',this)" title="收藏">&#9825;</button>
+    <span class="t">Editorial Web Design—Investigative Journalism</span>
+    <a href="https://dribbble.com/shots/27544828" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e02">
+  <div class="imgwrap"><img loading="lazy" src="img/e02.jpg" alt="Editorial Web Design" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e02',this)" title="收藏">&#9825;</button>
+    <span class="t">Editorial Web Design</span>
+    <a href="https://dribbble.com/shots/27980741" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e03">
+  <div class="imgwrap"><img loading="lazy" src="img/e03.png" alt="Editorial Web Design - Museum Landing Page" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e03',this)" title="收藏">&#9825;</button>
+    <span class="t">Editorial Web Design - Museum Landing Page</span>
+    <a href="https://dribbble.com/shots/27246494" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e04">
+  <div class="imgwrap"><img loading="lazy" src="img/e04.jpg" alt="Photography Portfolio — Editorial" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e04',this)" title="收藏">&#9825;</button>
+    <span class="t">Photography Portfolio — Editorial</span>
+    <a href="https://dribbble.com/shots/27671837" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e05">
+  <div class="imgwrap"><img loading="lazy" src="img/e05.png" alt="Orinna Eye Studio Website" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e05',this)" title="收藏">&#9825;</button>
+    <span class="t">Orinna Eye Studio Website</span>
+    <a href="https://dribbble.com/shots/27961802" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e06">
+  <div class="imgwrap"><img loading="lazy" src="img/e06.png" alt="Syntax Editorial Reading Journal" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e06',this)" title="收藏">&#9825;</button>
+    <span class="t">Syntax Editorial Reading Journal</span>
+    <a href="https://dribbble.com/shots/27771948" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e07">
+  <div class="imgwrap"><img loading="lazy" src="img/e07.jpg" alt="Ayuska, in your hand" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e07',this)" title="收藏">&#9825;</button>
+    <span class="t">Ayuska, in your hand</span>
+    <a href="https://dribbble.com/shots/27904225" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e08">
+  <div class="imgwrap"><img loading="lazy" src="img/e08.png" alt="Nick Knowles — Editorial Website" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e08',this)" title="收藏">&#9825;</button>
+    <span class="t">Nick Knowles — Editorial Website</span>
+    <a href="https://dribbble.com/shots/27898648" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e09">
+  <div class="imgwrap"><img loading="lazy" src="img/e09.png" alt="Editorial Fashion Website" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e09',this)" title="收藏">&#9825;</button>
+    <span class="t">Editorial Fashion Website</span>
+    <a href="https://dribbble.com/shots/27739388" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="e10">
+  <div class="imgwrap"><img loading="lazy" src="img/e10.jpg" alt="Blog post — Untitled UI" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('e10',this)" title="收藏">&#9825;</button>
+    <span class="t">Blog post — Untitled UI</span>
+    <a href="https://dribbble.com/shots/27829370" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure></div></section><section id="gD"><h2><span class="gnum">D</span>Dark SaaS 暗色精密风（方向 B）<small>方向 B 候选：深色底、单色高光、等宽字体细节</small></h2><div class="grid"><figure class="card" data-id="d01">
+  <div class="imgwrap"><img loading="lazy" src="img/d01.jpg" alt="SaaS Dashboard | Searchify" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d01',this)" title="收藏">&#9825;</button>
+    <span class="t">SaaS Dashboard | Searchify</span>
+    <a href="https://dribbble.com/shots/27810172" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d02">
+  <div class="imgwrap"><img loading="lazy" src="img/d02.png" alt="SaaS Analytics Dashboard - SaasAble" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d02',this)" title="收藏">&#9825;</button>
+    <span class="t">SaaS Analytics Dashboard - SaasAble</span>
+    <a href="https://dribbble.com/shots/27709860" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d03">
+  <div class="imgwrap"><img loading="lazy" src="img/d03.jpg" alt="SaaS Analytics | Clever Energy" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d03',this)" title="收藏">&#9825;</button>
+    <span class="t">SaaS Analytics | Clever Energy</span>
+    <a href="https://dribbble.com/shots/27906213" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d04">
+  <div class="imgwrap"><img loading="lazy" src="img/d04.png" alt="Floney - Fintech Dashboard Dark" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d04',this)" title="收藏">&#9825;</button>
+    <span class="t">Floney - Fintech Dashboard Dark</span>
+    <a href="https://dribbble.com/shots/24260837" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d05">
+  <div class="imgwrap"><img loading="lazy" src="img/d05.jpg" alt="Optrixx - Saas E-commerce Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d05',this)" title="收藏">&#9825;</button>
+    <span class="t">Optrixx - Saas E-commerce Dashboard</span>
+    <a href="https://dribbble.com/shots/26640031" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d06">
+  <div class="imgwrap"><img loading="lazy" src="img/d06.jpg" alt="SaaS Dark Mode | Craftchain" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d06',this)" title="收藏">&#9825;</button>
+    <span class="t">SaaS Dark Mode | Craftchain</span>
+    <a href="https://dribbble.com/shots/27754989" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d07">
+  <div class="imgwrap"><img loading="lazy" src="img/d07.png" alt="Project Management Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d07',this)" title="收藏">&#9825;</button>
+    <span class="t">Project Management Dashboard</span>
+    <a href="https://dribbble.com/shots/26947387" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d08">
+  <div class="imgwrap"><img loading="lazy" src="img/d08.png" alt="AdFlux – Marketing SaaS Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d08',this)" title="收藏">&#9825;</button>
+    <span class="t">AdFlux – Marketing SaaS Dashboard</span>
+    <a href="https://dribbble.com/shots/25947134" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d09">
+  <div class="imgwrap"><img loading="lazy" src="img/d09.png" alt="Profile & Settings Page" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d09',this)" title="收藏">&#9825;</button>
+    <span class="t">Profile & Settings Page</span>
+    <a href="https://dribbble.com/shots/27633451" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure><figure class="card" data-id="d10">
+  <div class="imgwrap"><img loading="lazy" src="img/d10.jpg" alt="AI Data Analytics SaaS Dashboard" onclick="openLB(this)"></div>
+  <figcaption>
+    <button class="fav" onclick="toggleFav('d10',this)" title="收藏">&#9825;</button>
+    <span class="t">AI Data Analytics SaaS Dashboard</span>
+    <a href="https://dribbble.com/shots/27240877" target="_blank" rel="noopener">来源&#8599;</a>
+  </figcaption>
+</figure></div></section>
+<div id="lb" onclick="this.classList.remove('open')"><img id="lbimg"></div>
+<div id="cmp"><button class="close" onclick="document.getElementById('cmp').classList.remove('open')">关闭对比</button><div class="row" id="cmprow"></div></div>
+<script>
+var ITEMS = [{"id": "r01", "title": "Resume Builder · Home Screen & CV Creation"}, {"id": "r02", "title": "Rezume - AI-powered Resume Builder App"}, {"id": "r03", "title": "Rezume - Create Resume with AI"}, {"id": "r04", "title": "AI Resume Builder Dashboard"}, {"id": "r05", "title": "AI Resume Builder Landing Page"}, {"id": "r06", "title": "Forma - Resume Creation"}, {"id": "r07", "title": "Rezume - About Us Page"}, {"id": "r08", "title": "Resume Builder (outcrowd)"}, {"id": "r09", "title": "Forma - Templates Library"}, {"id": "r10", "title": "Resume builder"}, {"id": "r11", "title": "AI Resume Builder"}, {"id": "r12", "title": "ProFitCV AI resume builder"}, {"id": "r13", "title": "Resume Builder"}, {"id": "r14", "title": "ai.res Mobile App"}, {"id": "r15", "title": "Rezume - Pricing Page"}, {"id": "r16", "title": "AI Smart Resume Builder Mobile"}, {"id": "r17", "title": "Resume Builder (dark)"}, {"id": "r18", "title": "Forma - Resume Builder AI Dashboard"}, {"id": "r19", "title": "Resume Builder"}, {"id": "r20", "title": "Ai CV Builder SaaS Dashboard"}, {"id": "r21", "title": "Kindley - Resume Builder Dashboard"}, {"id": "e01", "title": "Editorial Web Design—Investigative Journalism"}, {"id": "e02", "title": "Editorial Web Design"}, {"id": "e03", "title": "Editorial Web Design - Museum Landing Page"}, {"id": "e04", "title": "Photography Portfolio — Editorial"}, {"id": "e05", "title": "Orinna Eye Studio Website"}, {"id": "e06", "title": "Syntax Editorial Reading Journal"}, {"id": "e07", "title": "Ayuska, in your hand"}, {"id": "e08", "title": "Nick Knowles — Editorial Website"}, {"id": "e09", "title": "Editorial Fashion Website"}, {"id": "e10", "title": "Blog post — Untitled UI"}, {"id": "d01", "title": "SaaS Dashboard | Searchify"}, {"id": "d02", "title": "SaaS Analytics Dashboard - SaasAble"}, {"id": "d03", "title": "SaaS Analytics | Clever Energy"}, {"id": "d04", "title": "Floney - Fintech Dashboard Dark"}, {"id": "d05", "title": "Optrixx - Saas E-commerce Dashboard"}, {"id": "d06", "title": "SaaS Dark Mode | Craftchain"}, {"id": "d07", "title": "Project Management Dashboard"}, {"id": "d08", "title": "AdFlux – Marketing SaaS Dashboard"}, {"id": "d09", "title": "Profile & Settings Page"}, {"id": "d10", "title": "AI Data Analytics SaaS Dashboard"}];
+var KEY='inspiration-favs-v1';
+function favs(){ try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]} }
+function save(f){ localStorage.setItem(KEY,JSON.stringify(f)); }
+function toggleFav(id,btn){
+  var f=favs(); var i=f.indexOf(id);
+  if(i>=0)f.splice(i,1); else f.push(id);
+  save(f); render();
+}
+function render(){
+  var f=favs();
+  document.querySelectorAll('.card').forEach(function(c){
+    var on=f.indexOf(c.dataset.id)>=0;
+    c.classList.toggle('isfav',on);
+    var b=c.querySelector('.fav');
+    b.classList.toggle('on',on);
+    b.innerHTML=on?'&#9829;':'&#9825;';
+  });
+  document.getElementById('favcount').textContent = f.length?('已收藏 '+f.length+' 张'):'';
+}
+function openLB(img){ var lb=document.getElementById('lb'); document.getElementById('lbimg').src=img.src; lb.classList.add('open'); }
+function openCompare(){
+  var f=favs(); if(!f.length){alert('先收藏几张再来对比');return;}
+  var row=document.getElementById('cmprow'); row.innerHTML='';
+  f.forEach(function(id){
+    var card=document.querySelector('.card[data-id="'+id+'"] img');
+    if(card){ var im=document.createElement('img'); im.src=card.src; row.appendChild(im); }
+  });
+  document.getElementById('cmp').classList.add('open');
+}
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){document.getElementById('lb').classList.remove('open');document.getElementById('cmp').classList.remove('open');} });
+render();
+</script>
+</body>
+</html>

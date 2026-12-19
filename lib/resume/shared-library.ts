@@ -26,6 +26,7 @@ export const ASSEMBLY_SCHEMA = 1 as const;
 
 export type SharedSectionLibrary = {
   schemaVersion: typeof SHARED_LIBRARY_SCHEMA;
+  projectExperienceIds?: Record<string, string>;
   sections: {
     [K in SectionId]: { versions: SectionSubVersion<ResumeContent[K]>[] };
   };
@@ -66,10 +67,15 @@ export type ResumeAssemblyConfig = {
   };
 };
 
+/** Index per-section mapped types with a union key; TS cannot correlate key and value types. */
+function looseSections(sections: unknown) {
+  return sections as Record<SectionId, { versions: SectionSubVersion[] }>;
+}
+
 function emptyLibrarySections(): SharedSectionLibrary["sections"] {
   return Object.fromEntries(
     SECTION_IDS.map((id) => [id, { versions: [] }])
-  ) as SharedSectionLibrary["sections"];
+  ) as unknown as SharedSectionLibrary["sections"];
 }
 
 function emptyAssemblySections(): ResumeAssemblyConfig["sections"] {
@@ -116,8 +122,21 @@ function sanitizeLibraryVersions<T>(
     .map((v) => jsonClone(v));
 }
 
-function sanitizeLibraryEntryMap<TFacts, TVariant>(
-  entries: unknown
+function normalizeEntryFields<T extends object>(raw: unknown, defaults: T): T {
+  const values = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
+    const value = values[key];
+    if (Array.isArray(fallback)) {
+      return [key, Array.isArray(value) ? value.filter((item) => typeof item === "string") : fallback];
+    }
+    return [key, typeof value === "string" ? value : fallback];
+  })) as T;
+}
+
+function sanitizeLibraryEntryMap<TFacts extends object, TVariant extends object>(
+  entries: unknown,
+  factsDefaults: TFacts,
+  variantDefaults: TVariant
 ): Record<string, { facts: TFacts; versions: EntryVersion<TVariant>[] }> {
   if (!entries || typeof entries !== "object") return {};
   const result: Record<
@@ -130,10 +149,13 @@ function sanitizeLibraryEntryMap<TFacts, TVariant>(
       facts?: TFacts;
       versions?: EntryVersion<TVariant>[];
     };
-    if (!entry.facts || typeof entry.facts !== "object") continue;
     result[id] = {
-      facts: jsonClone(entry.facts),
-      versions: sanitizeLibraryVersions<TVariant>(entry.versions),
+      facts: normalizeEntryFields(entry.facts, factsDefaults),
+      versions: sanitizeLibraryVersions<TVariant>(entry.versions).map((version) => ({
+        ...version,
+        name: typeof version.name === "string" && version.name.trim() ? version.name : "默认",
+        content: normalizeEntryFields(version.content, variantDefaults),
+      })),
     };
   }
   return result;
@@ -152,7 +174,7 @@ export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
 
   const sections = emptyLibrarySections();
   for (const id of SECTION_IDS) {
-    sections[id] = {
+    looseSections(sections)[id] = {
       versions: sanitizeLibraryVersions(value.sections[id]?.versions),
     };
   }
@@ -160,17 +182,28 @@ export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
   return {
     schemaVersion: SHARED_LIBRARY_SCHEMA,
     sections,
+    projectExperienceIds: Object.fromEntries(
+      Object.entries(value.projectExperienceIds ?? {}).filter(
+        ([, experienceId]) => typeof experienceId === "string" && experienceId.length > 0
+      )
+    ),
     entrySections: {
       work: {
         entries: sanitizeLibraryEntryMap<WorkEntryFacts, WorkEntryVariant>(
-          value.entrySections?.work?.entries
+          value.entrySections?.work?.entries,
+          { company: "", location: "", startDate: "", endDate: "" },
+          { title: "", summary: "", bullets: [] }
         ),
       },
       project: {
         entries: sanitizeLibraryEntryMap<
           ProjectEntryFacts,
           ProjectEntryVariant
-        >(value.entrySections?.project?.entries),
+        >(
+          value.entrySections?.project?.entries,
+          { name: "", startDate: "", endDate: "", link: "" },
+          { role: "", summary: "", techStack: [], bullets: [] }
+        ),
       },
     },
   };
@@ -254,7 +287,7 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
 
   for (const id of SECTION_IDS) {
     const bucket = store.sections[id];
-    sections[id] = { versions: jsonClone(bucket.versions) };
+    looseSections(sections)[id] = { versions: jsonClone(bucket.versions) };
     assemblySections[id] = { activeVersionId: bucket.activeVersionId };
   }
 
@@ -351,7 +384,7 @@ export function projectStoreFromLibraryAndAssembly(
     const activeVersionId = versions.some((v) => v.id === requested)
       ? requested
       : (versions[0]?.id ?? "");
-    sections[id] = { activeVersionId, versions };
+    (sections as Record<SectionId, { activeVersionId: string; versions: SectionSubVersion[] }>)[id] = { activeVersionId, versions };
   }
 
   return {
@@ -369,7 +402,7 @@ export function projectStoreFromLibraryAndAssembly(
       project: projectEntrySection(
         library.entrySections.project.entries,
         assembly.entrySections.project
-      ) as SectionSubVersionsStore["entrySections"]["project"],
+      ) as unknown as SectionSubVersionsStore["entrySections"]["project"],
     },
   };
 }
@@ -434,11 +467,12 @@ function mergeLibraries(
   target: SharedSectionLibrary,
   incoming: SharedSectionLibrary
 ): void {
+  target.projectExperienceIds = { ...incoming.projectExperienceIds, ...target.projectExperienceIds };
   for (const id of SECTION_IDS) {
-    target.sections[id] = {
+    looseSections(target.sections)[id] = {
       versions: mergeVersionListsById(
-        target.sections[id].versions,
-        incoming.sections[id].versions
+        looseSections(target.sections)[id].versions,
+        looseSections(incoming.sections)[id].versions
       ),
     };
   }
@@ -524,16 +558,17 @@ export function mergeSharedLibraryPreferIncoming(
   const safeIncoming = parseSharedSectionLibrary(jsonClone(incoming));
   const sections = emptyLibrarySections();
   for (const id of SECTION_IDS) {
-    sections[id] = {
+    looseSections(sections)[id] = {
       versions: preferIncomingVersions(
-        safeBase.sections[id].versions,
-        safeIncoming.sections[id].versions
+        looseSections(safeBase.sections)[id].versions,
+        looseSections(safeIncoming.sections)[id].versions
       ),
     };
   }
   return {
     schemaVersion: SHARED_LIBRARY_SCHEMA,
     sections,
+    projectExperienceIds: { ...safeBase.projectExperienceIds, ...safeIncoming.projectExperienceIds },
     entrySections: {
       work: {
         entries: preferIncomingEntryMaps(
@@ -605,16 +640,16 @@ export function removeSectionVersionFromLibrary(
   assemblies: ResumeAssemblyConfig[]
 ): SharedSectionLibrary {
   if (isVersionActiveInAssemblies(assemblies, versionId)) {
-    throw new Error("该版本仍被简历启用，请先切换启用版本再删除");
+    throw new Error("该写法仍被简历使用，请先在那份简历切换到其他写法再删除");
   }
   const target = parseSharedSectionLibrary(jsonClone(library));
   const versions = target.sections[sectionId].versions;
   if (versions.length <= 1) {
-    throw new Error("至少保留一个子版本");
+    throw new Error("至少保留一种写法");
   }
   const next = versions.filter((v) => v.id !== versionId);
   if (next.length === versions.length) return target;
-  target.sections[sectionId] = { versions: next };
+  looseSections(target.sections)[sectionId] = { versions: next };
   return target;
 }
 
@@ -630,17 +665,17 @@ export function removeEntryVersionFromLibrary(
   assemblies: ResumeAssemblyConfig[]
 ): SharedSectionLibrary {
   if (isVersionActiveInAssemblies(assemblies, versionId)) {
-    throw new Error("该版本仍被简历启用，请先切换启用版本再删除");
+    throw new Error("该写法仍被简历使用，请先在那份简历切换到其他写法再删除");
   }
   const target = parseSharedSectionLibrary(jsonClone(library));
   const entry = target.entrySections[sectionId].entries[entryId];
   if (!entry) return target;
   if (entry.versions.length <= 1) {
-    throw new Error("至少保留一个子版本");
+    throw new Error("至少保留一种写法");
   }
   const next = entry.versions.filter((v) => v.id !== versionId);
   if (next.length === entry.versions.length) return target;
-  entry.versions = next;
+  entry.versions = next as typeof entry.versions;
   return target;
 }
 

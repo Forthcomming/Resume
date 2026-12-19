@@ -99,10 +99,10 @@ describe("section version store migration", () => {
     } as unknown as typeof base);
 
     expect(store.sectionOrder).toEqual([
-      "work",
-      "summary",
       "basic_info",
+      "summary",
       "education",
+      "work",
       "project",
       "skills",
     ]);
