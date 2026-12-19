@@ -26,19 +26,29 @@ interface LibraryExperience {
 }
 
 export function listExperiences(library: SharedSectionLibrary): LibraryExperience[] {
+  const fullestOf = <T extends { content: { bullets: string[] } }>(versions: T[]) =>
+    versions.reduce<T | undefined>((fullest, candidate) =>
+      !fullest || candidate.content.bullets.length >= fullest.content.bullets.length ? candidate : fullest,
+    undefined);
   return [
-    ...Object.entries(library.entrySections.work.entries).map(([id, entry]) => ({
-      id, section: "work" as const, label: entry.facts.company,
-      startDate: entry.facts.startDate, endDate: entry.facts.endDate,
-      versions: entry.versions.map((version) => ({ ...version, role: version.content.title })),
-    })),
-    ...Object.entries(library.entrySections.project.entries).map(([id, entry]) => ({
-      id, section: "project" as const, label: entry.facts.name,
-      experienceId: library.projectExperienceIds?.[id],
-      startDate: entry.facts.startDate, endDate: entry.facts.endDate,
-      versions: entry.versions.map((version) => ({ ...version, role: version.content.role })),
-    })),
-  ].filter((entry) => entry.label.trim() || entry.versions.some(({ role, content }) => role.trim() || content.summary?.trim() || content.bullets.some((bullet) => bullet.trim())));
+    ...Object.entries(library.entrySections.work.entries).map(([id, entry]) => {
+      const fullest = fullestOf(entry.versions);
+      return {
+        id, section: "work" as const, label: fullest?.content.company ?? "",
+        startDate: fullest?.content.startDate ?? "", endDate: fullest?.content.endDate ?? "",
+        versions: entry.versions.map((version) => ({ ...version, role: version.content.title })),
+      };
+    }),
+    ...Object.entries(library.entrySections.project.entries).map(([id, entry]) => {
+      const fullest = fullestOf(entry.versions);
+      return {
+        id, section: "project" as const, label: fullest?.content.name ?? "",
+        experienceId: library.projectExperienceIds?.[id],
+        startDate: fullest?.content.startDate ?? "", endDate: fullest?.content.endDate ?? "",
+        versions: entry.versions.map((version) => ({ ...version, role: version.content.role })),
+      };
+    }),
+  ].filter((entry) => entry.label.trim() || entry.versions.some(({ role, content }) => role.trim() || content.summary?.trim() || content.bullets.some((bullet: string) => bullet.trim())));
 }
 
 export function defaultExperienceVersion(versions: ExperienceVersion[]) {
@@ -77,7 +87,7 @@ export function attachLibraryExperience(
     },
   } as SectionSubVersionsStore;
 
-  const bullets = version.content.bullets.filter((_, index) => selectedBullets.includes(index));
+  const bullets = version.content.bullets.filter((_: string, index: number) => selectedBullets.includes(index));
   if (bullets.length === version.content.bullets.length) return attached;
   return addEntryVersion(attached, section, id, "精选要点", { content: { ...version.content, bullets } });
 }
@@ -103,7 +113,6 @@ export function addExperienceNotes(library: SharedSectionLibrary, section: Entry
     const version = entry?.versions.find((item) => item.id === versionId);
     if (!entry || !version) return null;
     patch.entrySections.work.entries[id] = {
-      facts: entry.facts,
       versions: [createSubVersion("补充要点", { ...version.content, bullets: [...version.content.bullets, ...bullets] })],
     };
   } else {
@@ -111,7 +120,6 @@ export function addExperienceNotes(library: SharedSectionLibrary, section: Entry
     const version = entry?.versions.find((item) => item.id === versionId);
     if (!entry || !version) return null;
     patch.entrySections.project.entries[id] = {
-      facts: entry.facts,
       versions: [createSubVersion("补充要点", { ...version.content, bullets: [...version.content.bullets, ...bullets] })],
     };
   }

@@ -1,4 +1,4 @@
-import type { ResumeContent } from "@/lib/resume/content";
+import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
 import {
   DEFAULT_DATE_DISPLAY_FORMAT,
   type DateDisplayFormat,
@@ -10,13 +10,9 @@ import {
   parseResumeAssemblyConfig as parseAssemblyConfigRaw,
   type EntrySectionId,
   type EntryVersion,
-  type ProjectEntryFacts,
-  type ProjectEntryVariant,
   type SectionId,
   type SectionSubVersion,
   type SectionSubVersionsStore,
-  type WorkEntryFacts,
-  type WorkEntryVariant,
 } from "@/lib/resume/versions";
 
 export { isResumeAssemblyConfig };
@@ -32,19 +28,10 @@ export type SharedSectionLibrary = {
   };
   entrySections: {
     work: {
-      entries: Record<
-        string,
-        { facts: WorkEntryFacts; versions: EntryVersion<WorkEntryVariant>[] }
-      >;
+      entries: Record<string, { versions: EntryVersion<WorkEntry>[] }>;
     };
     project: {
-      entries: Record<
-        string,
-        {
-          facts: ProjectEntryFacts;
-          versions: EntryVersion<ProjectEntryVariant>[];
-        }
-      >;
+      entries: Record<string, { versions: EntryVersion<ProjectEntry>[] }>;
     };
   };
 };
@@ -133,28 +120,28 @@ function normalizeEntryFields<T extends object>(raw: unknown, defaults: T): T {
   })) as T;
 }
 
-function sanitizeLibraryEntryMap<TFacts extends object, TVariant extends object>(
+function sanitizeLibraryEntryMap<TEntry extends object>(
   entries: unknown,
-  factsDefaults: TFacts,
-  variantDefaults: TVariant
-): Record<string, { facts: TFacts; versions: EntryVersion<TVariant>[] }> {
+  entryDefaults: TEntry
+): Record<string, { versions: EntryVersion<TEntry>[] }> {
   if (!entries || typeof entries !== "object") return {};
-  const result: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  > = {};
+  const result: Record<string, { versions: EntryVersion<TEntry>[] }> = {};
   for (const [id, raw] of Object.entries(entries as Record<string, unknown>)) {
     if (!raw || typeof raw !== "object") continue;
     const entry = raw as {
-      facts?: TFacts;
-      versions?: EntryVersion<TVariant>[];
+      /** Legacy format carries shared facts here; merged into every version on read. */
+      facts?: Record<string, unknown>;
+      versions?: EntryVersion<TEntry>[];
     };
+    const legacyFacts =
+      entry.facts && typeof entry.facts === "object" ? entry.facts : {};
     result[id] = {
-      facts: normalizeEntryFields(entry.facts, factsDefaults),
-      versions: sanitizeLibraryVersions<TVariant>(entry.versions).map((version) => ({
+      versions: sanitizeLibraryVersions<TEntry>(entry.versions).map((version) => ({
         ...version,
         name: typeof version.name === "string" && version.name.trim() ? version.name : "默认",
-        content: normalizeEntryFields(version.content, variantDefaults),
+        // Spread facts first: version content wins on conflicts, and for
+        // already-migrated entries (no facts) this merge is a no-op.
+        content: normalizeEntryFields({ ...legacyFacts, ...(version.content as object) }, entryDefaults),
       })),
     };
   }
@@ -189,20 +176,15 @@ export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
     ),
     entrySections: {
       work: {
-        entries: sanitizeLibraryEntryMap<WorkEntryFacts, WorkEntryVariant>(
+        entries: sanitizeLibraryEntryMap<WorkEntry>(
           value.entrySections?.work?.entries,
-          { company: "", location: "", startDate: "", endDate: "" },
-          { title: "", summary: "", bullets: [] }
+          { company: "", location: "", startDate: "", endDate: "", title: "", summary: "", bullets: [] }
         ),
       },
       project: {
-        entries: sanitizeLibraryEntryMap<
-          ProjectEntryFacts,
-          ProjectEntryVariant
-        >(
+        entries: sanitizeLibraryEntryMap<ProjectEntry>(
           value.entrySections?.project?.entries,
-          { name: "", startDate: "", endDate: "", link: "" },
-          { role: "", summary: "", techStack: [], bullets: [] }
+          { name: "", startDate: "", endDate: "", link: "", role: "", summary: "", techStack: [], bullets: [] }
         ),
       },
     },
@@ -221,22 +203,16 @@ function jsonClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function splitEntrySection<TFacts, TVariant>(
+function splitEntrySection<TEntry>(
   section: SectionSubVersionsStore["entrySections"]["work"] | SectionSubVersionsStore["entrySections"]["project"]
 ): {
-  libraryEntries: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >;
+  libraryEntries: Record<string, { versions: EntryVersion<TEntry>[] }>;
   assembly: {
     order: string[];
     entries: Record<string, { enabled: boolean; activeVersionId: string }>;
   };
 } {
-  const libraryEntries: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  > = {};
+  const libraryEntries: Record<string, { versions: EntryVersion<TEntry>[] }> = {};
   const assemblyEntries: Record<
     string,
     { enabled: boolean; activeVersionId: string }
@@ -246,8 +222,7 @@ function splitEntrySection<TFacts, TVariant>(
     const entry = section.entries[id];
     if (!entry) continue;
     libraryEntries[id] = {
-      facts: jsonClone(entry.facts as TFacts),
-      versions: jsonClone(entry.versions as EntryVersion<TVariant>[]),
+      versions: jsonClone(entry.versions as unknown as EntryVersion<TEntry>[]),
     };
     assemblyEntries[id] = {
       enabled: entry.enabled,
@@ -259,8 +234,7 @@ function splitEntrySection<TFacts, TVariant>(
   for (const [id, entry] of Object.entries(section.entries)) {
     if (libraryEntries[id]) continue;
     libraryEntries[id] = {
-      facts: jsonClone(entry.facts as TFacts),
-      versions: jsonClone(entry.versions as EntryVersion<TVariant>[]),
+      versions: jsonClone(entry.versions as unknown as EntryVersion<TEntry>[]),
     };
     assemblyEntries[id] = {
       enabled: entry.enabled,
@@ -291,12 +265,8 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
     assemblySections[id] = { activeVersionId: bucket.activeVersionId };
   }
 
-  const work = splitEntrySection<WorkEntryFacts, WorkEntryVariant>(
-    store.entrySections.work
-  );
-  const project = splitEntrySection<ProjectEntryFacts, ProjectEntryVariant>(
-    store.entrySections.project
-  );
+  const work = splitEntrySection<WorkEntry>(store.entrySections.work);
+  const project = splitEntrySection<ProjectEntry>(store.entrySections.project);
 
   return {
     library: {
@@ -321,11 +291,8 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
   };
 }
 
-function projectEntrySection<TFacts, TVariant>(
-  libraryEntries: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >,
+function projectEntrySection<TEntry>(
+  libraryEntries: Record<string, { versions: EntryVersion<TEntry>[] }>,
   assembly: {
     order: string[];
     entries: Record<string, { enabled: boolean; activeVersionId: string }>;
@@ -337,9 +304,8 @@ function projectEntrySection<TFacts, TVariant>(
     {
       id: string;
       enabled: boolean;
-      facts: TFacts;
       activeVersionId: string;
-      versions: EntryVersion<TVariant>[];
+      versions: EntryVersion<TEntry>[];
     }
   > = {};
 
@@ -357,7 +323,6 @@ function projectEntrySection<TFacts, TVariant>(
     entries[id] = {
       id,
       enabled: asm?.enabled ?? true,
-      facts: jsonClone(lib.facts),
       activeVersionId,
       versions,
     };
@@ -440,23 +405,14 @@ function mergeVersionListsById<T>(
   return order.map((id) => byId.get(id)!);
 }
 
-function mergeEntryMaps<TFacts, TVariant>(
-  target: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >,
-  incoming: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >
+function mergeEntryMaps<TEntry>(
+  target: Record<string, { versions: EntryVersion<TEntry>[] }>,
+  incoming: Record<string, { versions: EntryVersion<TEntry>[] }>
 ): void {
   for (const [entryId, entry] of Object.entries(incoming)) {
     const prev = target[entryId];
     if (!prev) {
-      target[entryId] = {
-        facts: jsonClone(entry.facts),
-        versions: jsonClone(entry.versions),
-      };
+      target[entryId] = { versions: jsonClone(entry.versions) };
       continue;
     }
     prev.versions = mergeVersionListsById(prev.versions, entry.versions);
@@ -509,37 +465,21 @@ function preferIncomingVersions<T>(
   return order.map((id) => byId.get(id)!);
 }
 
-function preferIncomingEntryMaps<TFacts, TVariant>(
-  base: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >,
-  incoming: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  >
-): Record<string, { facts: TFacts; versions: EntryVersion<TVariant>[] }> {
-  const result: Record<
-    string,
-    { facts: TFacts; versions: EntryVersion<TVariant>[] }
-  > = {};
+function preferIncomingEntryMaps<TEntry>(
+  base: Record<string, { versions: EntryVersion<TEntry>[] }>,
+  incoming: Record<string, { versions: EntryVersion<TEntry>[] }>
+): Record<string, { versions: EntryVersion<TEntry>[] }> {
+  const result: Record<string, { versions: EntryVersion<TEntry>[] }> = {};
   for (const [id, entry] of Object.entries(base)) {
-    result[id] = {
-      facts: jsonClone(entry.facts),
-      versions: jsonClone(entry.versions),
-    };
+    result[id] = { versions: jsonClone(entry.versions) };
   }
   for (const [id, entry] of Object.entries(incoming)) {
     const prev = result[id];
     if (!prev) {
-      result[id] = {
-        facts: jsonClone(entry.facts),
-        versions: jsonClone(entry.versions),
-      };
+      result[id] = { versions: jsonClone(entry.versions) };
       continue;
     }
     result[id] = {
-      facts: jsonClone(entry.facts), // touched entry: incoming facts win
       versions: preferIncomingVersions(prev.versions, entry.versions),
     };
   }

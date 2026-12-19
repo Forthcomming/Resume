@@ -104,6 +104,11 @@ describe("splitStoreToLibraryAndAssembly / projectStoreFromLibraryAndAssembly", 
     expect(entryId).toBeTruthy();
     store = addEntryVersion(store, "work", entryId, "校招版", {
       content: {
+        ...emptyWorkEntry(),
+        company: "网易",
+        location: "广州",
+        startDate: "2024-01",
+        endDate: "2024-06",
         title: "UX 实习",
         summary: "校招摘要",
         bullets: ["校招要点"],
@@ -119,7 +124,13 @@ describe("splitStoreToLibraryAndAssembly / projectStoreFromLibraryAndAssembly", 
     expect(libEntry.versions.map((v) => v.id)).toEqual(
       entry.versions.map((v) => v.id)
     );
-    expect(libEntry.facts).toEqual(entry.facts);
+    expect((libEntry as { facts?: unknown }).facts).toBeUndefined();
+    // Full-copy phrasings: every library version carries the complete entry.
+    expect(libEntry.versions[0].content).toMatchObject({
+      company: "网易",
+      location: "广州",
+      title: "交互设计实习",
+    });
 
     const asmEntry = assembly.entrySections.work.entries[entryId];
     expect(Object.keys(asmEntry).sort()).toEqual(
@@ -466,5 +477,51 @@ describe("mergeSharedLibraryPreferIncoming", () => {
     expect(merged.sections.summary.versions).toHaveLength(2);
     expect(merged.sections.summary.versions[0].content).toEqual({ text: "新" });
     expect(merged.sections.summary.versions[1].id).toBe("s2");
+  });
+});
+
+describe("legacy facts/variant library format", () => {
+  it("parse merges entry-level facts into every version content, losslessly", () => {
+    const legacyLibrary = {
+      schemaVersion: 1,
+      sections: Object.fromEntries(SECTION_IDS.map((id) => [id, { versions: [] }])),
+      entrySections: {
+        work: {
+          entries: {
+            e1: {
+              facts: { company: "字节跳动", location: "北京", startDate: "2024-01", endDate: "2024-06" },
+              versions: [
+                {
+                  id: "v1",
+                  name: "默认",
+                  createdAt: "2024-01-01T00:00:00.000Z",
+                  createdBy: "user",
+                  content: { title: "产品实习", summary: "", bullets: ["做需求"] },
+                },
+              ],
+            },
+          },
+        },
+        project: { entries: {} },
+      },
+    };
+    const parsed = parseSharedSectionLibrary(legacyLibrary);
+    const entry = parsed.entrySections.work.entries.e1;
+    expect((entry as { facts?: unknown }).facts).toBeUndefined();
+    expect(entry.versions[0].content).toEqual({
+      company: "字节跳动",
+      location: "北京",
+      startDate: "2024-01",
+      endDate: "2024-06",
+      title: "产品实习",
+      summary: "",
+      bullets: ["做需求"],
+    });
+
+    // Idempotent: parsing the already-migrated shape changes nothing.
+    const reparsed = parseSharedSectionLibrary(JSON.parse(JSON.stringify(parsed)));
+    expect(reparsed.entrySections.work.entries.e1.versions[0].content).toEqual(
+      entry.versions[0].content
+    );
   });
 });

@@ -35,33 +35,20 @@ export interface SectionBucket<T = unknown> {
 
 export type EntrySectionId = "work" | "project";
 export type StandardSectionId = Exclude<SectionId, EntrySectionId>;
-export type WorkEntryFacts = Pick<
-  WorkEntry,
-  "company" | "location" | "startDate" | "endDate"
->;
-export type WorkEntryVariant = Pick<WorkEntry, "title" | "summary" | "bullets">;
-export type ProjectEntryFacts = Pick<
-  ProjectEntry,
-  "name" | "startDate" | "endDate" | "link"
->;
-export type ProjectEntryVariant = Pick<
-  ProjectEntry,
-  "role" | "techStack" | "summary" | "bullets"
->;
 
 export type EntryVersion<T> = SectionSubVersion<T>;
 
-export interface EntryModule<TFacts, TVariant> {
+/** A resume/library entry: each phrasing (version) stores the complete entry. */
+export interface EntryModule<TEntry> {
   id: string;
   enabled: boolean;
-  facts: TFacts;
   activeVersionId: string;
-  versions: EntryVersion<TVariant>[];
+  versions: EntryVersion<TEntry>[];
 }
 
-export interface EntrySectionStore<TFacts, TVariant> {
+export interface EntrySectionStore<TEntry> {
   order: string[];
-  entries: Record<string, EntryModule<TFacts, TVariant>>;
+  entries: Record<string, EntryModule<TEntry>>;
 }
 
 export interface SectionSubVersionsStore {
@@ -78,8 +65,8 @@ export interface SectionSubVersionsStore {
     [K in SectionId]: SectionBucket<ResumeContent[K]>;
   };
   entrySections: {
-    work: EntrySectionStore<WorkEntryFacts, WorkEntryVariant>;
-    project: EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant>;
+    work: EntrySectionStore<WorkEntry>;
+    project: EntrySectionStore<ProjectEntry>;
   };
 }
 
@@ -224,43 +211,31 @@ function stableId(value: string): string {
   return `entry-${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
-function splitWorkEntry(entry: WorkEntry): {
-  facts: WorkEntryFacts;
-  variant: WorkEntryVariant;
-} {
-  return {
-    facts: {
-      company: entry.company,
-      location: entry.location,
-      startDate: entry.startDate,
-      endDate: entry.endDate,
-    },
-    variant: {
-      title: entry.title,
-      summary: entry.summary ?? "",
-      bullets: [...entry.bullets],
-    },
+/**
+ * Merge legacy entry-level facts into phrasing content, field by field.
+ * Deliberately avoids normalizeWorkEntry/normalizeProjectEntry so migration
+ * never triggers first-bullet summary promotion — existing data keeps its shape.
+ */
+function mergeLegacyEntryContent(
+  emptyEntry: () => WorkEntry | ProjectEntry,
+  facts: unknown,
+  content: unknown
+): WorkEntry | ProjectEntry {
+  const base = emptyEntry() as unknown as Record<string, unknown>;
+  const source = {
+    ...((facts && typeof facts === "object" ? facts : {}) as Record<string, unknown>),
+    ...((content && typeof content === "object" ? content : {}) as Record<string, unknown>),
   };
-}
-
-function splitProjectEntry(entry: ProjectEntry): {
-  facts: ProjectEntryFacts;
-  variant: ProjectEntryVariant;
-} {
-  return {
-    facts: {
-      name: entry.name,
-      startDate: entry.startDate,
-      endDate: entry.endDate,
-      link: entry.link,
-    },
-    variant: {
-      role: entry.role,
-      techStack: [...entry.techStack],
-      summary: entry.summary ?? "",
-      bullets: [...entry.bullets],
-    },
-  };
+  const merged: Record<string, unknown> = { ...base };
+  for (const key of Object.keys(base)) {
+    const value = source[key];
+    if (Array.isArray(base[key])) {
+      merged[key] = Array.isArray(value) ? value.filter((item) => typeof item === "string") : base[key];
+    } else if (typeof value === "string") {
+      merged[key] = value;
+    }
+  }
+  return merged as unknown as WorkEntry | ProjectEntry;
 }
 
 function identityPart(value: string): string {
@@ -296,39 +271,32 @@ function uniqueVersionName<T>(versions: EntryVersion<T>[], requested: string): s
 function createEntrySectionFromFlat(
   sectionId: "work",
   entries: WorkEntry[]
-): EntrySectionStore<WorkEntryFacts, WorkEntryVariant>;
+): EntrySectionStore<WorkEntry>;
 function createEntrySectionFromFlat(
   sectionId: "project",
   entries: ProjectEntry[]
-): EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant>;
+): EntrySectionStore<ProjectEntry>;
 function createEntrySectionFromFlat(
   sectionId: EntrySectionId,
   entries: Array<WorkEntry | ProjectEntry>
-): EntrySectionStore<WorkEntryFacts | ProjectEntryFacts, WorkEntryVariant | ProjectEntryVariant> {
-  const result: EntrySectionStore<
-    WorkEntryFacts | ProjectEntryFacts,
-    WorkEntryVariant | ProjectEntryVariant
-  > = { order: [], entries: {} };
+): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
+  const result: EntrySectionStore<WorkEntry | ProjectEntry> = { order: [], entries: {} };
   const counts = new Map<string, number>();
   entries.forEach((entry) => {
     const identity = entryIdentity(sectionId, entry);
     const ordinal = (counts.get(identity) ?? 0) + 1;
     counts.set(identity, ordinal);
     const id = stableId(`${sectionId}|${identity}|${ordinal}`);
-    const split = sectionId === "work"
-      ? splitWorkEntry(entry as WorkEntry)
-      : splitProjectEntry(entry as ProjectEntry);
-    const version = createSubVersion("默认", split.variant, "user", `${id}-default`);
+    const version = createSubVersion("默认", jsonClone(entry), "user", `${id}-default`);
     result.order.push(id);
     result.entries[id] = {
       id,
       enabled: true,
-      facts: split.facts,
       activeVersionId: version.id,
       versions: [version],
     };
   });
-  return result;
+  return result as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
 }
 
 function emptyBucket<K extends SectionId>(
@@ -625,19 +593,16 @@ export function migrateLegacyVersionStore(
 function migrateEntrySectionV1(
   sectionId: "work",
   bucket: SectionBucket<ResumeContent["work"]>
-): EntrySectionStore<WorkEntryFacts, WorkEntryVariant>;
+): EntrySectionStore<WorkEntry>;
 function migrateEntrySectionV1(
   sectionId: "project",
   bucket: SectionBucket<ResumeContent["project"]>
-): EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant>;
+): EntrySectionStore<ProjectEntry>;
 function migrateEntrySectionV1(
   sectionId: EntrySectionId,
   bucket: SectionBucket<ResumeContent[EntrySectionId]>
-): EntrySectionStore<WorkEntryFacts | ProjectEntryFacts, WorkEntryVariant | ProjectEntryVariant> {
-  const result: EntrySectionStore<
-    WorkEntryFacts | ProjectEntryFacts,
-    WorkEntryVariant | ProjectEntryVariant
-  > = { order: [], entries: {} };
+): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
+  const result: EntrySectionStore<WorkEntry | ProjectEntry> = { order: [], entries: {} };
   const active = bucket.versions.find((version) => version.id === bucket.activeVersionId) ?? bucket.versions[0];
   const orderedVersions = active
     ? [active, ...bucket.versions.filter((version) => version.id !== active.id)]
@@ -651,29 +616,26 @@ function migrateEntrySectionV1(
       const ordinal = (counts.get(identity) ?? 0) + 1;
       counts.set(identity, ordinal);
       const id = stableId(`${sectionId}|${identity}|${ordinal}`);
-      const split = sectionId === "work"
-        ? splitWorkEntry(entry as WorkEntry)
-        : splitProjectEntry(entry as ProjectEntry);
+      const content = jsonClone(entry);
       let entryModule = result.entries[id];
       if (!entryModule) {
         entryModule = {
           id,
           enabled: sectionVersion.id === active?.id,
-          facts: split.facts,
           activeVersionId: "",
           versions: [],
         };
         result.entries[id] = entryModule;
         result.order.push(id);
       }
-      const signature = variantSignature(split.variant);
+      const signature = variantSignature(content);
       let entryVersion = entryModule.versions.find(
         (version) => variantSignature(version.content) === signature
       );
       if (!entryVersion) {
         entryVersion = createSubVersion(
           uniqueVersionName(entryModule.versions, sectionVersion.name),
-          split.variant,
+          content,
           sectionVersion.createdBy,
           `${id}-${sectionVersion.id}`
         );
@@ -681,14 +643,13 @@ function migrateEntrySectionV1(
       }
       if (sectionVersion.id === active?.id) {
         entryModule.enabled = true;
-        entryModule.facts = split.facts;
         entryModule.activeVersionId = entryVersion.id;
       } else if (!entryModule.activeVersionId) {
         entryModule.activeVersionId = entryVersion.id;
       }
     }
   }
-  return result;
+  return result as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
 }
 
 export function migrateSectionStoreV1(
@@ -733,55 +694,62 @@ function sanitizeSectionBucket<K extends SectionId>(
   };
 }
 
+interface LegacyEntryModuleShape {
+  id?: string;
+  enabled?: boolean;
+  /** Legacy entries carry shared facts here; merged into every version on read. */
+  facts?: unknown;
+  activeVersionId?: string;
+  versions?: {
+    id?: string;
+    name?: string;
+    createdAt?: string;
+    createdBy?: string;
+    content?: unknown;
+  }[];
+}
+
 function sanitizeEntrySection(
   sectionId: "work",
-  value: EntrySectionStore<WorkEntryFacts, WorkEntryVariant> | undefined
-): EntrySectionStore<WorkEntryFacts, WorkEntryVariant>;
+  value: unknown
+): EntrySectionStore<WorkEntry>;
 function sanitizeEntrySection(
   sectionId: "project",
-  value: EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant> | undefined
-): EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant>;
+  value: unknown
+): EntrySectionStore<ProjectEntry>;
 function sanitizeEntrySection(
   sectionId: EntrySectionId,
-  value:
-    | EntrySectionStore<WorkEntryFacts, WorkEntryVariant>
-    | EntrySectionStore<ProjectEntryFacts, ProjectEntryVariant>
-    | undefined
-): EntrySectionStore<WorkEntryFacts | ProjectEntryFacts, WorkEntryVariant | ProjectEntryVariant> {
-  const entries: Record<
-    string,
-    EntryModule<WorkEntryFacts | ProjectEntryFacts, WorkEntryVariant | ProjectEntryVariant>
-  > = {};
-  for (const [key, raw] of Object.entries(value?.entries ?? {})) {
+  value: unknown
+): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
+  const legacy = (value ?? {}) as { order?: string[]; entries?: Record<string, LegacyEntryModuleShape> };
+  const emptyEntry = sectionId === "work" ? emptyWorkEntry : emptyProjectEntry;
+  const entries: Record<string, EntryModule<WorkEntry | ProjectEntry>> = {};
+  for (const [key, raw] of Object.entries(legacy.entries ?? {})) {
     if (!raw || typeof raw !== "object") continue;
     const id = raw.id || key;
-    const fallback = sectionId === "work" ? splitWorkEntry(emptyWorkEntry()) : splitProjectEntry(emptyProjectEntry());
-    const versions: EntryVersion<WorkEntryVariant | ProjectEntryVariant>[] = (
-      raw.versions ?? []
-    ).map((version: EntryVersion<WorkEntryVariant | ProjectEntryVariant>) => ({
-      ...version,
+    const versions = (raw.versions ?? []).map((version) => ({
       id: version.id || newId(),
       name: version.name?.trim() || "默认",
       createdAt: version.createdAt || nowIso(),
-      createdBy: version.createdBy === "ai" ? "ai" as const : "user" as const,
-      content: jsonClone(version.content ?? fallback.variant),
+      createdBy: (version.createdBy === "ai" ? "ai" : "user") as SectionCreatedBy,
+      // Legacy facts merge; already-migrated entries have no facts, so this is a no-op.
+      content: mergeLegacyEntryContent(emptyEntry, raw.facts, version.content),
     }));
     if (versions.length === 0) {
-      versions.push(createSubVersion("默认", fallback.variant));
+      versions.push(createSubVersion("默认", mergeLegacyEntryContent(emptyEntry, raw.facts, undefined)));
     }
     entries[id] = {
       id,
       enabled: raw.enabled !== false,
-      facts: jsonClone(raw.facts ?? fallback.facts),
       activeVersionId: versions.some((version) => version.id === raw.activeVersionId)
-        ? raw.activeVersionId
+        ? (raw.activeVersionId as string)
         : versions[0].id,
       versions,
     };
   }
-  const order = (value?.order ?? []).filter((id, index, list) => entries[id] && list.indexOf(id) === index);
+  const order = (legacy.order ?? []).filter((id, index, list) => entries[id] && list.indexOf(id) === index);
   for (const id of Object.keys(entries)) if (!order.includes(id)) order.push(id);
-  return { order, entries };
+  return { order, entries } as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
 }
 
 export function sanitizeSectionSubVersionsStore(
@@ -878,13 +846,13 @@ export function composeFromSectionSubVersions(
     const entryModule = store.entrySections.work.entries[id];
     if (!entryModule?.enabled) return [];
     const version = entryModule.versions.find((item) => item.id === entryModule.activeVersionId) ?? entryModule.versions[0];
-    return version ? [{ ...jsonClone(entryModule.facts), ...jsonClone(version.content) }] : [];
+    return version ? [jsonClone(version.content)] : [];
   });
   const projectEntries = store.entrySections.project.order.flatMap((id) => {
     const entryModule = store.entrySections.project.entries[id];
     if (!entryModule?.enabled) return [];
     const version = entryModule.versions.find((item) => item.id === entryModule.activeVersionId) ?? entryModule.versions[0];
-    return version ? [{ ...jsonClone(entryModule.facts), ...jsonClone(version.content) }] : [];
+    return version ? [jsonClone(version.content)] : [];
   });
 
   return normalizeResumeContent({
@@ -943,9 +911,8 @@ export function addEntryModule(
 ): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const id = newId();
-  const split = sectionId === "work" ? splitWorkEntry(emptyWorkEntry()) : splitProjectEntry(emptyProjectEntry());
-  const version = createSubVersion("默认", split.variant);
-  const entry = { id, enabled: true, facts: split.facts, activeVersionId: version.id, versions: [version] };
+  const version = createSubVersion("默认", sectionId === "work" ? emptyWorkEntry() : emptyProjectEntry());
+  const entry = { id, enabled: true, activeVersionId: version.id, versions: [version] };
   return {
     ...store,
     entrySections: {
@@ -976,29 +943,11 @@ export function deleteEntryModule(
   } as SectionSubVersionsStore;
 }
 
-export function updateEntryFacts(
-  store: SectionSubVersionsStore,
-  sectionId: EntrySectionId,
-  entryId: string,
-  facts: WorkEntryFacts | ProjectEntryFacts
-): SectionSubVersionsStore {
-  const section = store.entrySections[sectionId];
-  const entry = section.entries[entryId];
-  if (!entry) return store;
-  return {
-    ...store,
-    entrySections: {
-      ...store.entrySections,
-      [sectionId]: { ...section, entries: { ...section.entries, [entryId]: { ...entry, facts: jsonClone(facts) } } },
-    },
-  } as SectionSubVersionsStore;
-}
-
 export function updateActiveEntryVersionContent(
   store: SectionSubVersionsStore,
   sectionId: EntrySectionId,
   entryId: string,
-  content: WorkEntryVariant | ProjectEntryVariant
+  content: WorkEntry | ProjectEntry
 ): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
@@ -1025,7 +974,7 @@ export function setActiveEntryVersion(store: SectionSubVersionsStore, sectionId:
   } as SectionSubVersionsStore;
 }
 
-export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: WorkEntryVariant | ProjectEntryVariant; createdBy?: SectionCreatedBy }): SectionSubVersionsStore {
+export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: WorkEntry | ProjectEntry; createdBy?: SectionCreatedBy }): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
   if (!entry) return store;

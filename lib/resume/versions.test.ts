@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyResumeContent } from "@/lib/resume/content";
+import { emptyResumeContent, emptyWorkEntry, type WorkEntry } from "@/lib/resume/content";
 import {
   SECTION_IDS,
   addSectionSubVersion,
@@ -174,5 +174,73 @@ describe("section version operations", () => {
     const composed = composeFromSectionSubVersions(store);
     expect(composed.work.entries[0].summary).toBe("负责增长方向体验");
     expect(composed.work.entries[0].bullets).toEqual(["完成改版"]);
+  });
+});
+
+describe("entry facts merge migration", () => {
+  it("merges legacy entry facts into every version content losslessly", () => {
+    const legacyEntry = {
+      id: "e1",
+      enabled: true,
+      facts: { company: "字节跳动", location: "北京", startDate: "2025-06", endDate: "2025-09" },
+      activeVersionId: "v1",
+      versions: [
+        { id: "v1", name: "默认", createdAt: "2025-01-01T00:00:00.000Z", createdBy: "user", content: { title: "产品实习", summary: "", bullets: ["做了增长"] } },
+        { id: "v2", name: "运营向", createdAt: "2025-01-02T00:00:00.000Z", createdBy: "user", content: { title: "运营实习", summary: "", bullets: ["做了活动"] } },
+      ],
+    };
+    const store = initSectionSubVersionsStore(emptyResumeContent());
+    (store.entrySections.work.entries as Record<string, unknown>).e1 = legacyEntry;
+    store.entrySections.work.order = ["e1"];
+
+    const sanitized = sanitizeSectionSubVersionsStore(store);
+    const entry = sanitized.entrySections.work.entries.e1 as unknown as { versions: { id: string; content: WorkEntry }[]; facts?: unknown };
+    expect(entry.facts).toBeUndefined();
+    const v1 = entry.versions.find((v) => v.id === "v1")!.content;
+    expect(v1.company).toBe("字节跳动");
+    expect(v1.location).toBe("北京");
+    expect(v1.startDate).toBe("2025-06");
+    expect(v1.title).toBe("产品实习");
+    expect(v1.bullets).toEqual(["做了增长"]);
+    const v2 = entry.versions.find((v) => v.id === "v2")!.content;
+    expect(v2.company).toBe("字节跳动");
+    expect(v2.title).toBe("运营实习");
+  });
+
+  it("does not promote first bullet to summary during migration", () => {
+    const legacyEntry = {
+      id: "e1",
+      enabled: true,
+      facts: { company: "字节", location: "", startDate: "", endDate: "" },
+      activeVersionId: "v1",
+      versions: [
+        { id: "v1", name: "默认", createdAt: "t", createdBy: "user", content: { title: "实习", summary: "", bullets: ["负责增长方向体验", "完成改版"] } },
+      ],
+    };
+    const store = initSectionSubVersionsStore(emptyResumeContent());
+    (store.entrySections.work.entries as Record<string, unknown>).e1 = legacyEntry;
+    store.entrySections.work.order = ["e1"];
+    const sanitized = sanitizeSectionSubVersionsStore(store);
+    const content = (sanitized.entrySections.work.entries.e1.versions[0] as unknown as { content: WorkEntry }).content;
+    expect(content.summary ?? "").toBe("");
+    expect(content.bullets).toEqual(["负责增长方向体验", "完成改版"]);
+  });
+
+  it("is idempotent for already-migrated entries", () => {
+    const content = emptyResumeContent();
+    content.work.entries.push({ ...emptyWorkEntry(), company: "腾讯", bullets: ["a"] });
+    const once = sanitizeSectionSubVersionsStore(initSectionSubVersionsStore(content));
+    const twice = sanitizeSectionSubVersionsStore(once);
+    expect(composeFromSectionSubVersions(twice)).toEqual(composeFromSectionSubVersions(once));
+  });
+
+  it("compose uses version content directly including facts fields", () => {
+    const content = emptyResumeContent();
+    content.work.entries.push({ ...emptyWorkEntry(), company: "腾讯", title: "运营", location: "深圳", bullets: ["a"] });
+    const store = initSectionSubVersionsStore(content);
+    const composed = composeFromSectionSubVersions(store);
+    expect(composed.work.entries[0].company).toBe("腾讯");
+    expect(composed.work.entries[0].title).toBe("运营");
+    expect(composed.work.entries[0].location).toBe("深圳");
   });
 });
