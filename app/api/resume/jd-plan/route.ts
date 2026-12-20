@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { AIError } from "@/lib/ai/deepseek-client";
 import { generateJdAdaptationPlan } from "@/lib/ai/jd-plan";
-import { DEEPSEEK_API_KEY_HEADER } from "@/lib/ai/user-api-key";
 import { normalizeResumeContent, type ResumeContent } from "@/lib/resume/content";
 import { parseSectionSubVersionsStore } from "@/lib/resume/versions";
 
@@ -45,7 +44,6 @@ export async function POST(request: Request) {
         typeof body.companyName === "string" ? body.companyName : "",
       jobTitle,
       jobDescription,
-      apiKey: request.headers.get(DEEPSEEK_API_KEY_HEADER),
     });
     return NextResponse.json(result);
   } catch (error) {

@@ -4,7 +4,6 @@ import {
   editSectionContentAdaptive,
 } from "@/lib/ai/edit-section";
 import { AIError } from "@/lib/ai/deepseek";
-import { DEEPSEEK_API_KEY_HEADER } from "@/lib/ai/user-api-key";
 import type { AIEditAnswers, EditTarget } from "@/types/ai-edit";
 
 export const runtime = "nodejs";
@@ -50,15 +49,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const userApiKey = request.headers.get(DEEPSEEK_API_KEY_HEADER);
-
   try {
     if (workflow === "adaptive") {
       const result = await editSectionContentAdaptive({
         target,
         content,
         instruction: instruction.trim(),
-        apiKey: userApiKey,
         answers: cleanAnswers(body.answers),
         conservative: body.conservative === true,
       });
@@ -69,7 +65,6 @@ export async function POST(request: Request) {
       target,
       content,
       instruction: instruction.trim(),
-      apiKey: userApiKey,
     });
     return NextResponse.json(result);
   } catch (err) {

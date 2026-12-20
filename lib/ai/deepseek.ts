@@ -37,15 +37,11 @@ interface ParseResult {
  * Send extracted resume text to DeepSeek and get back structured content.
  * Throws AIError when the key is missing or the response is invalid.
  */
-export async function parseResumeText(
-  text: string,
-  options?: { apiKey?: string | null }
-): Promise<ParseResult> {
+export async function parseResumeText(text: string): Promise<ParseResult> {
   const parsed = await requestDeepseekJson<{
     title?: string;
     content?: Partial<ResumeContent>;
   }>({
-    apiKey: options?.apiKey,
     systemPrompt: SYSTEM_PROMPT,
     userPrompt: `以下是简历原始文本：\n\n${text.slice(0, 20000)}`,
     temperature: 0.2,

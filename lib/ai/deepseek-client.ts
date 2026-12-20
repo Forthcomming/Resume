@@ -16,7 +16,6 @@ export interface DeepseekJsonErrors {
 }
 
 export interface DeepseekJsonRequestOptions {
-  apiKey?: string | null;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
@@ -28,11 +27,11 @@ interface DeepseekChatResponse {
   choices?: { message?: { content?: string } }[];
 }
 
-/** Prefer a user-provided key, with a server key as a local/dev fallback. */
-export function resolveDeepseekApiKey(userKey?: string | null): string {
-  const apiKey = userKey?.trim() || process.env.DEEPSEEK_API_KEY;
+/** Platform AI uses only the trusted server-side key. */
+export function resolveDeepseekApiKey(): string {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) {
-    throw new AIError("请先在设置中配置 DeepSeek API Key", 503);
+    throw new AIError("AI 服务未配置，请稍后重试", 503);
   }
   return apiKey;
 }
@@ -47,14 +46,13 @@ function stripCodeFence(value: string): string {
 }
 
 export async function requestDeepseekJson<T>({
-  apiKey: userKey,
   systemPrompt,
   userPrompt,
   temperature = 0.2,
   timeoutMs = 60_000,
   errors,
 }: DeepseekJsonRequestOptions): Promise<T> {
-  const apiKey = resolveDeepseekApiKey(userKey);
+  const apiKey = resolveDeepseekApiKey();
   const baseUrl = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com";
   const model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
   const controller = new AbortController();

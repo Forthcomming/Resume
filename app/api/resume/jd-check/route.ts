@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkResumeAgainstJd } from "@/lib/ai/jd-check";
 import { AIError } from "@/lib/ai/deepseek";
-import { DEEPSEEK_API_KEY_HEADER } from "@/lib/ai/user-api-key";
 import { normalizeResumeContent, type ResumeContent } from "@/lib/resume/content";
 
 export const runtime = "nodejs";
@@ -27,14 +26,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const userApiKey = request.headers.get(DEEPSEEK_API_KEY_HEADER);
-
   try {
     const result = await checkResumeAgainstJd({
       content: normalizeResumeContent(body.content),
       jobTitle: body.jobTitle ?? "",
       jobDescription: body.jobDescription,
-      apiKey: userApiKey,
     });
     return NextResponse.json(result);
   } catch (err) {

@@ -88,7 +88,7 @@ function compactStore(store: SectionSubVersionsStore): unknown {
   };
 }
 
-export async function generateJdAdaptationPlan(params: { title: string; content: ResumeContent; versionStore: SectionSubVersionsStore; companyName: string; jobTitle: string; jobDescription: string; apiKey?: string | null }): Promise<JdAdaptationPlan> {
-  const raw = await requestDeepseekJson<unknown>({ apiKey: params.apiKey, systemPrompt: SYSTEM_PROMPT, userPrompt: `公司：${params.companyName.trim() || "未填写"}\n岗位：${params.jobTitle.trim()}\n\nJD：\n${params.jobDescription.trim().slice(0, 12000)}\n\n简历素材：\n${JSON.stringify(compactStore(params.versionStore), null, 2)}`, temperature: 0.2, errors: { timeout: "岗位分析超时，请稍后重试", connection: "无法连接 DeepSeek 服务", empty: "DeepSeek 未返回有效方案", invalidJson: "岗位适配结果不是合法 JSON" } });
+export async function generateJdAdaptationPlan(params: { title: string; content: ResumeContent; versionStore: SectionSubVersionsStore; companyName: string; jobTitle: string; jobDescription: string }): Promise<JdAdaptationPlan> {
+  const raw = await requestDeepseekJson<unknown>({ systemPrompt: SYSTEM_PROMPT, userPrompt: `公司：${params.companyName.trim() || "未填写"}\n岗位：${params.jobTitle.trim()}\n\nJD：\n${params.jobDescription.trim().slice(0, 12000)}\n\n简历素材：\n${JSON.stringify(compactStore(params.versionStore), null, 2)}`, temperature: 0.2, errors: { timeout: "岗位分析超时，请稍后重试", connection: "无法连接 DeepSeek 服务", empty: "DeepSeek 未返回有效方案", invalidJson: "岗位适配结果不是合法 JSON" } });
   return sanitizeJdAdaptationPlan(raw, params);
 }

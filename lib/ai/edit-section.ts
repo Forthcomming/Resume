@@ -10,7 +10,6 @@ interface EditSectionParams {
   target: EditTarget;
   content: unknown;
   instruction: string;
-  apiKey?: string | null;
 }
 
 interface EditSectionResult {
@@ -279,10 +278,9 @@ export function sanitizeAdaptiveEditResult(
 export async function editSectionContent(
   params: EditSectionParams
 ): Promise<EditSectionResult> {
-  const { target, content, instruction, apiKey: userApiKey } = params;
+  const { target, content, instruction } = params;
   const original = structuredClone(content);
   const suggested = await requestDeepseekJson<unknown>({
-    apiKey: userApiKey,
     systemPrompt: buildSystemPrompt(target),
     userPrompt: buildUserPrompt(target, content, instruction),
     temperature: 0.7,
@@ -299,7 +297,6 @@ export async function editSectionContentAdaptive(
     target,
     content,
     instruction,
-    apiKey: userApiKey,
     answers,
     conservative = false,
   } = params;
@@ -312,7 +309,6 @@ export async function editSectionContentAdaptive(
   );
   const followUp = conservative || Object.keys(cleanedAnswers).length > 0;
   const raw = await requestDeepseekJson<unknown>({
-    apiKey: userApiKey,
     systemPrompt: buildAdaptiveSystemPrompt(target, followUp),
     userPrompt: buildAdaptiveUserPrompt(content, instruction, {
       answers: cleanedAnswers,

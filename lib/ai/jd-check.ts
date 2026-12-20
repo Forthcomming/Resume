@@ -57,7 +57,6 @@ export async function checkResumeAgainstJd(params: {
   content: ResumeContent;
   jobTitle: string;
   jobDescription: string;
-  apiKey?: string | null;
 }): Promise<JdCheckResult> {
   const jobTitle = params.jobTitle.trim();
   const jobDescription = params.jobDescription.trim();
@@ -76,7 +75,6 @@ ${JSON.stringify(compactResume(params.content), null, 2)}
 请返回最多 5 条匹配问题。`;
 
   const parsed = await requestDeepseekJson<{ issues?: unknown }>({
-    apiKey: params.apiKey,
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
     temperature: 0.3,
