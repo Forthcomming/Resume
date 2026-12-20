@@ -4,7 +4,6 @@ import type {
   EditTarget,
 } from "@/types/ai-edit";
 import type { ResumeContent } from "@/lib/resume/content";
-import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 
 /** Extract the content slice sent to the AI API based on edit target. */
 export function getEditSlice(
@@ -52,7 +51,6 @@ export async function requestAIEdit(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...deepseekAuthHeaders(),
     },
     body: JSON.stringify({ target, content, instruction }),
   });
@@ -78,7 +76,6 @@ export async function requestAdaptiveAIEdit(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...deepseekAuthHeaders(),
     },
     body: JSON.stringify({
       target,

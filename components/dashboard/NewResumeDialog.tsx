@@ -25,7 +25,6 @@ import { readExperienceLibrary } from "@/app/experiences/actions";
 import { assemblyWithLibraryExperiences, listExperiences } from "@/lib/resume/experience-library";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { initSectionSubVersionsStore } from "@/lib/resume/versions";
-import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 
 interface NewResumeDialogProps {
   open: boolean;
@@ -138,7 +137,6 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     try {
       const res = await fetch("/api/resume/parse", {
         method: "POST",
-        headers: deepseekAuthHeaders(),
         body: formData,
       });
       clearTimeout(toParsing);

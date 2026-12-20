@@ -1,4 +1,3 @@
-import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersionsStore } from "@/lib/resume/versions";
 import type { JdAdaptationPlan } from "@/types/jd-tailoring";
@@ -15,7 +14,6 @@ export async function requestJdAdaptationPlan(params: {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...deepseekAuthHeaders(),
     },
     body: JSON.stringify(params),
   });

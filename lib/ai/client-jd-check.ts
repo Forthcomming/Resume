@@ -1,4 +1,3 @@
-import { deepseekAuthHeaders } from "@/lib/ai/user-api-key";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { JdCheckResult } from "@/types/jd-check";
 
@@ -11,7 +10,6 @@ export async function requestJdCheck(params: {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...deepseekAuthHeaders(),
     },
     body: JSON.stringify(params),
   });
