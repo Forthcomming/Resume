@@ -254,7 +254,7 @@ export function ModularExperienceSection({
           );
         })}
         <div className="flex flex-wrap gap-2 pt-1">
-          <ExperienceLibraryPicker section={sectionId} store={store} initialLibrary={initialLibrary} updateStore={updateStore} />
+          <ExperienceLibraryPicker section={sectionId} store={store} initialLibrary={initialLibrary} updateStore={updateStore} onSwitched={onSwitched} />
           <button type="button" onClick={() => { expandNewEntry.current = true; updateStore((value) => addEntryModule(value, sectionId)); }} className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#C9C2E8] text-[12px] font-medium text-ink-soft transition-colors hover:border-signal hover:bg-white hover:text-signal"><Plus size={14} />新写一段{kind}经历</button>
         </div>
       </div>
