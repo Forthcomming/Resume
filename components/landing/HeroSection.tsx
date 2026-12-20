@@ -20,7 +20,7 @@ export function HeroSection() {
           <h1 className="mt-4 text-[32px] font-bold leading-[1.16] tracking-tight text-landing-ink md:text-[42px] lg:text-[48px]">
             <span className="hero-word" style={{ animationDelay: "2.0s" }}>你的</span>
             <span className="hero-word" style={{ animationDelay: "2.12s" }}>文件夹里，</span>
-            <br className="hidden sm:block" />
+            <br />
             <span className="hero-word" style={{ animationDelay: "2.26s" }}>躺着</span>
             <span className="hero-word text-signal" style={{ animationDelay: "2.38s" }}>几份</span>
             <span className="hero-word" style={{ animationDelay: "2.5s" }}>「简历_final.docx」？</span>
@@ -28,7 +28,9 @@ export function HeroSection() {
           <p className="hero-fade-up mt-4 max-w-xl text-[15px] leading-relaxed text-landing-muted md:text-[16px]" style={{ animationDelay: "2.55s" }}>
             里面最可惜的，是那些磨了半天、却只用了一次的句子。
             <br className="hidden md:block" />
-            ResumeKit 把每段经历和它的不同写法收在一处。写一次，留几种，投递时挑着用。
+            ResumeKit 把每段经历和它的不同写法收在一处。
+            <br className="hidden md:block" />
+            写一次，留几种，投递时挑着用。
           </p>
 
           <div className="hero-fade-up mt-6 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: "2.7s" }}>

@@ -18,7 +18,7 @@ const SCENES = [
 
 const PHRASINGS = [
   { label: "默认", bullets: ["搭建创作者分层体系,内容供给提升 34%", "平台级活动 DAU 峰值提升 12%"] },
-  { label: "产品向", bullets: ["设计创作者分层权益机制,内容供给提升 34%", "主导平台级活动产品方案,DAU 峰值提升 12%"] },
+  { label: "产品向", bullets: ["设计创作者分层权益规则,内容供给提升 34%", "主导平台级活动产品方案,DAU 峰值提升 12%"] },
   { label: "运营向", bullets: ["落地创作者分层运营策略,内容供给提升 34%", "统筹平台级活动运营,DAU 峰值提升 12%"] },
 ] as const;
 
@@ -60,7 +60,7 @@ function LibraryScene() {
           {r.used && <span className="rounded-full bg-fog px-2 py-0.5 text-[9px] text-ink-muted">{r.used}</span>}
         </div>
       ))}
-      <p className="mt-auto text-center text-[9.5px] text-ink-muted">经历只写一次,存在这里,与任何简历解耦</p>
+      <p className="mt-auto text-center text-[9.5px] text-ink-muted">写过的经历存在这里,投不同岗位都能用</p>
     </div>
   );
 }
