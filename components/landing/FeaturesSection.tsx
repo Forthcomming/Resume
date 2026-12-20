@@ -20,7 +20,7 @@ export function FeaturesSection() {
     <section id="features" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
         <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          这套模型,具体怎么用?
+          省下来的，不只是时间。
         </h2>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">

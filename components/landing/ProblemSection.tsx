@@ -2,19 +2,19 @@ import { FileX2, Copy, FolderOpen } from "lucide-react";
 
 const PAINS = [
   {
-    icon: Copy,
-    title: "同一段实习,改写无数遍",
-    body: "投产品岗写「需求」,投运营岗写「增长」。你复制出一份新文件,从头再改一遍——然后下个岗位再来一遍。",
+    icon: FileX2,
+    title: "上次写过，找不到",
+    body: "只记得自己好像写过一版更好的，却想不起是在腾讯版、字节版，还是那天的 final 里。",
   },
   {
-    icon: FileX2,
-    title: "改完这版,那版又旧了",
-    body: "腾讯版刚改好,字节版还停在上周。经历的最新进展,永远追不上你手里的文件数量。",
+    icon: Copy,
+    title: "这次改好，下次又重写",
+    body: "为产品岗磨好的说法，下个月投类似岗位还是用不上。它跟着那份文件一起被关掉了。",
   },
   {
     icon: FolderOpen,
-    title: "文件夹里的简历灾难",
-    body: "简历_v3_final_真的final.docx。三个月后回看,没人知道哪份投过哪里、哪份才是最新的。",
+    title: "经历更新，文件分批过时",
+    body: "实习进展补在字节版里，腾讯版还停在上周。改得越多，越不敢确定哪份才是新的。",
   },
 ] as const;
 
@@ -26,9 +26,7 @@ export function ProblemSection() {
           问题
         </p>
         <h2 data-reveal className="mt-3 text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          投 10 个岗位,
-          <br className="sm:hidden" />
-          要改几遍简历?
+          简历文件越改越多，好句子却越埋越深。
         </h2>
 
         <div className="mt-12 grid gap-5 md:grid-cols-3">
@@ -53,10 +51,7 @@ export function ProblemSection() {
         </div>
 
         <p data-reveal className="mx-auto mt-12 max-w-2xl text-center text-[15px] leading-relaxed text-landing-muted md:text-[17px]">
-          问题不在你改得不够勤——在于所有工具都把
-          <span className="font-semibold text-landing-ink">「经历」</span>和
-          <span className="font-semibold text-landing-ink">「简历」</span>
-          混成了同一份文档。
+          文件装得下一页简历，却装不好一段经历的几种说法。
         </p>
       </div>
     </section>

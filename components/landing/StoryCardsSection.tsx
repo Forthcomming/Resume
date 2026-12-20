@@ -11,8 +11,11 @@ export function StoryCardsSection() {
     <section id="stories" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
         <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          同一段经历,多种写法。
+          同一段经历，换个岗位，就得换种说法。
         </h2>
+        <p data-reveal className="mt-3 text-center text-[14px] leading-relaxed text-landing-muted md:text-[15px]">
+          事实不变，侧重点变。
+        </p>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {STORY_CARDS.map((card, i) => (

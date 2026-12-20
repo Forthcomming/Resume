@@ -15,17 +15,17 @@ export function InsightSection() {
           洞察
         </p>
         <h2 className="mx-auto mt-3 max-w-2xl text-center text-[26px] font-bold leading-snug tracking-tight text-white md:text-[34px]">
-          经历是资产,简历是组合。
+          简历可以有很多份，经历只该有一份。
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-center text-[14px] leading-relaxed text-[#B8AEF0]">
-          经历只需维护一份,每段可以写好几种写法;每份简历不存内容,只记录「选了哪些经历、各用哪种写法」。
+          每段经历单独保存，写法也放在经历下面。做简历时，只决定用哪几段、每段用哪种说法。
         </p>
 
         {/* diagram */}
         <div className="mx-auto mt-12 flex max-w-3xl flex-col items-center gap-6 md:flex-row md:items-stretch md:gap-5">
           {/* asset side */}
           <div className="flex-1 rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">经历库 · 只有一份</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">经历 · 只保存一份</p>
             <div className="mt-3.5 rounded-xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
               <p className="text-[13px] font-semibold text-white">字节跳动 · 产品运营实习</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -58,7 +58,7 @@ export function InsightSection() {
 
           {/* assembly side */}
           <div className="flex-1 space-y-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">每份简历 · 只是一种组合</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">每份简历 · 只负责挑选</p>
             {RESUMES.map((r) => (
               <div key={r.name} className="flex items-center justify-between rounded-xl bg-white/[0.06] px-4 py-3.5 ring-1 ring-white/10">
                 <div>
@@ -71,7 +71,7 @@ export function InsightSection() {
               </div>
             ))}
             <p className="pt-1 text-[11px] leading-relaxed text-[#8f86b8]">
-              两份简历互不干扰,却共享同一份经历——这就是「各取所需」。
+              两份简历互不干扰，却共用同一段经历。
             </p>
           </div>
         </div>

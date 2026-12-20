@@ -16,11 +16,11 @@ export function LandingPage() {
       <ScrollReveal />
       <LandingNav />
       <HeroSection />
+      <StoryCardsSection />
       <ProblemSection />
       <InsightSection />
       <FeaturesSection />
       <WorkflowSection />
-      <StoryCardsSection />
       <FAQSection />
       <FinalCTASection />
       <LandingFooter />

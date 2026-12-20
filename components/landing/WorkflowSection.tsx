@@ -22,7 +22,7 @@ export function WorkflowSection() {
     <section id="workflow" className="scroll-mt-20 px-6 py-16 md:py-24">
       <div className="mx-auto max-w-content">
         <h2 data-reveal className="text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-          从经历到投递,五步走完。
+          第一次慢一点，以后每次都快。
         </h2>
 
         {/* Desktop timeline */}

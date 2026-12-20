@@ -197,7 +197,7 @@ function ComposeScene({ sceneT }: { sceneT: number }) {
             <p className={`truncate text-[9.5px] ${e.bytedance ? "font-medium text-ink" : "text-ink-muted"}`}>{e.name}</p>
           </div>
         ))}
-        <p className="mt-auto text-[8.5px] leading-relaxed text-ink-muted">同一份经历库,不同岗位各取所需,互不污染</p>
+        <p className="mt-auto text-[8.5px] leading-relaxed text-ink-muted">同一段经历,按岗位挑写法,互不干扰</p>
       </div>
       {/* two papers */}
       <div className="flex flex-1 items-stretch gap-[5%] py-[2%]">
