@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { EnterSystemButton } from "@/components/settings/EnterSystemButton";
+import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function FinalCTASection() {
   return (
@@ -25,7 +25,7 @@ export function FinalCTASection() {
             <ArrowRight size={16} strokeWidth={2.2} />
           </EnterSystemButton>
           <p className="mt-4 text-[13px] text-[#8f86b8]">
-            可匿名开始;AI 功能需自备 DeepSeek API Key
+            可匿名开始；AI 功能由平台直接提供
           </p>
         </div>
       </div>

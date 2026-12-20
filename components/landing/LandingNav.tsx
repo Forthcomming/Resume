@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { NAV_LINKS } from "./constants";
-import { EnterSystemButton } from "@/components/settings/EnterSystemButton";
+import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function LandingNav() {
   return (

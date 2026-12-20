@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, FileText, LayoutGrid, Settings, LogOut } from "lucide-react";
+import { Briefcase, FileText, LayoutGrid, LogOut } from "lucide-react";
 import clsx from "clsx";
 import { LANDING_INTRO_HREF } from "@/lib/auth/entered-cookie";
 
@@ -12,7 +12,6 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: "我的简历", href: "/dashboard", icon: LayoutGrid },
   { label: "我的经历", href: "/experiences", icon: Briefcase },
-  { label: "设置", href: "/settings", icon: Settings },
 ];
 
 export function TopNav({

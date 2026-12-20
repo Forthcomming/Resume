@@ -4,23 +4,23 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { hasCompletedApiKeyGate } from "@/lib/ai/user-api-key";
-import { bootstrapCloudSession } from "@/lib/auth/anonymous";
+import {
+  bootstrapCloudSession,
+  ensureAnonymousSession,
+} from "@/lib/auth/anonymous";
 import { setEnteredCookie } from "@/lib/auth/entered-cookie";
-import { ApiKeySetupModal } from "./ApiKeySetupModal";
 
 interface EnterSystemButtonProps {
   className?: string;
   children: ReactNode;
 }
 
-/** Landing CTA: anonymous session + API key gate, then dashboard. */
+/** Landing CTA: establish an anonymous session when available, then dashboard. */
 export function EnterSystemButton({
   className,
   children,
 }: EnterSystemButtonProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -28,9 +28,11 @@ export function EnterSystemButton({
 
   const enterDashboard = async () => {
     setBusy(true);
-    setOpen(false);
-    // Navigate immediately; cloud bootstrap continues in the background and
-    // the dashboard's own EnsureAnonymousSession completes it if needed.
+    // Establish the auth cookie before navigation when cloud auth is available;
+    // local-only mode returns null immediately and should not block entry.
+    await ensureAnonymousSession().catch(() => null);
+    // Migration remains in the background; dashboard's EnsureAnonymousSession is
+    // also idempotent if this is interrupted by navigation.
     void bootstrapCloudSession().catch(() => undefined);
     setEnteredCookie();
     router.push("/dashboard");
@@ -39,11 +41,7 @@ export function EnterSystemButton({
 
   const handleClick = () => {
     if (busy) return;
-    if (hasCompletedApiKeyGate()) {
-      void enterDashboard();
-      return;
-    }
-    setOpen(true);
+    void enterDashboard();
   };
 
   return (
@@ -56,11 +54,6 @@ export function EnterSystemButton({
       >
         {children}
       </button>
-      <ApiKeySetupModal
-        open={open && !busy}
-        onClose={() => setOpen(false)}
-        onContinue={enterDashboard}
-      />
       {busy && mounted
         ? createPortal(
             <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">

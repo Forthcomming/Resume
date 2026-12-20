@@ -1,6 +1,6 @@
 import { ArrowDown } from "lucide-react";
 import { HeroMockup, HeroBurst } from "./HeroMockup";
-import { EnterSystemButton } from "@/components/settings/EnterSystemButton";
+import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function HeroSection() {
   return (
@@ -28,7 +28,7 @@ export function HeroSection() {
           </h1>
           <p className="hero-fade-up mt-4 max-w-xl text-[15px] leading-relaxed text-landing-muted md:text-[16px]" style={{ animationDelay: "2.55s" }}>
             结构化经历库打底,每段经历可存多种写法。为每个岗位挑选组合、实时预览、导出
-            PDF——AI 改写用你自己的 DeepSeek Key。
+            PDF——AI 改写由平台直接提供。
           </p>
 
           <div className="hero-fade-up mt-6 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: "2.7s" }}>
