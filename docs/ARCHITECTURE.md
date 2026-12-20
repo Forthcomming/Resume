@@ -23,7 +23,7 @@
 | 框架 | Next.js 14 App Router · React 18 · TypeScript · Tailwind |
 | Auth | Supabase **匿名登录** + SSR cookie（`middleware`） |
 | 数据 | Postgres 表 `resumes` + RLS；可关云端回落 localStorage |
-| AI | DeepSeek Chat Completions；用户 BYOK（`x-deepseek-api-key`），可回落 `DEEPSEEK_API_KEY` |
+| AI | DeepSeek Chat Completions；平台统一服务端 `DEEPSEEK_API_KEY`；AI 路由要求会话并做小时级持久化限流 |
 | 文件解析 | `mammoth`（DOCX）· `unpdf`（PDF）→ 文本再结构化 |
 | PDF | 右侧 HTML 即时预览；后台 Chromium 将同一组 A4 页面生成可下载的文字版 PDF |
 | 状态 | React 本地 state + Supabase / localStorage（无 Zustand / SWR） |
@@ -34,7 +34,7 @@
 app/
   page.tsx                 # Landing
   dashboard/page.tsx
-  settings/page.tsx        # DeepSeek Key
+  settings/page.tsx        # legacy redirect → /dashboard
   resume/[id]/page.tsx     # 编辑器
   resume/[id]/tailor/      # JD 适配方案与定制副本
   api/resume/
@@ -43,10 +43,10 @@ app/
     jd-check/route.ts
     jd-plan/route.ts
 components/
-  landing/ dashboard/ layout/ settings/ auth/
+  landing/ dashboard/ layout/ auth/
   resume/editor/           # 编辑器 UI；hooks/ 分离保存、版本与 AI 状态机
 lib/
-  ai/                      # DeepSeek 统一 JSON 调用层、client 薄封装、BYOK
+  ai/                      # DeepSeek 统一 JSON 调用层、client 薄封装、服务端访问门禁与限流
   resume/                  # content、versions、export-pdf
   supabase/ auth/ storage/
 services/
@@ -73,7 +73,7 @@ docs/                      # PRD、设计系统、本架构
 | `/experiences` | 经历库，查看导入的工作和项目，记录经历与补充要点 |
 | `/resume/[id]` | 编辑器 |
 | `/resume/[id]/tailor` | 生成 JD 适配方案并创建定制副本 |
-| `/settings` | API Key |
+| `/settings` | 重定向到 /dashboard |
 
 编辑器结构：
 
@@ -108,6 +108,10 @@ docs/                      # PRD、设计系统、本架构
 - 删除素材柜版本：若任一简历仍启用该 id 则阻止，须先切换启用
 - `content` 为合成平面快照；云端 library 在 `section_libraries`，assembly 在 `resumes.version_store`；旧整包 store 仅迁移用
 
+### AI 成本保护
+
+AI Route Handler 要求 Supabase 会话（匿名会话即可）。`ai_rate_limit_windows` 表通过 service role 记录 user/IP 双维度小时窗口计数，默认每用户 20 次/小时、每 IP 60 次/小时。IP 只存 HMAC-SHA256 哈希。部署必须应用 `20261220120000_ai_rate_limits.sql`，并配置 `SUPABASE_SERVICE_ROLE_KEY`、`AI_RATE_LIMIT_IP_SALT` 和 `DEEPSEEK_API_KEY`；缺失时 AI fail closed 返回 503。
+
 ## 6. API
 
 | 方法 | 路径 | 作用 |
@@ -117,12 +121,12 @@ docs/                      # PRD、设计系统、本架构
 | POST | `/api/resume/jd-check` | 对照 JD 返回最多 5 条问题（含可执行 `instruction`） |
 | POST | `/api/resume/jd-plan` | 提取岗位要求、匹配现有版本证据并生成可选调整动作 |
 
-请求可带用户 DeepSeek Key 头；无独立 `/api/export`、`/api/advantage`。
+请求不携带用户 DeepSeek Key；无独立 `/api/export`、`/api/advantage`。
 
-## 7. AI 与 BYOK
+## 7. AI 调用
 
 - **Parse / Edit / JD-check / JD-plan**：均通过 `deepseek-client.ts` 处理鉴权、超时、HTTP 与 JSON；各功能提示词和业务校验保留在独立模块。
-- **客户端**：`client-edit.ts`、`client-jd-check.ts`、`client-jd-plan.ts`；Key 存 localStorage（设置页 / 门禁可 skip）。
+- **客户端**：`client-edit.ts`、`client-jd-check.ts`、`client-jd-plan.ts` 只发普通 JSON/FormData 请求；浏览器不保存或发送 DeepSeek Key。
 - **JD-plan**：输出要求、具体经历/版本证据与启用、隐藏、切换版本、Bullet 改写动作；创建时再次校验母版指纹，云端和本地模式都生成独立副本，不保存 JD 分析历史。
 
 ## 8. 导出

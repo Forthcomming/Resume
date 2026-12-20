@@ -14,7 +14,7 @@ npm run build
 npm run lint
 ```
 
-需要 `.env.local` 里的 Supabase 配置；DeepSeek 走用户 BYOK（设置页 / localStorage），服务端也可读 `DEEPSEEK_API_KEY`。
+需要 `.env.local` 里的 Supabase 配置；DeepSeek 统一走服务端 `DEEPSEEK_API_KEY`。AI 路由要求 Supabase 会话并经过持久化小时限流；还需要 `SUPABASE_SERVICE_ROLE_KEY` 与 `AI_RATE_LIMIT_IP_SALT`。
 
 ## 技术栈
 
@@ -33,7 +33,7 @@ npm run lint
 
 ## 当前状态
 
-- 主闭环可用：dashboard、编辑器、板块版本、BYOK、PDF、JD-check
+- 主闭环可用：dashboard、编辑器、板块版本、PDF、JD-check；平台统一 Key + 基础限流已收口
 - 分支 `cursor/section-sub-versions`；固定校招预览、最小单测、DeepSeek 调用层与编辑器 hook 已收口
 - `@supabase/supabase-js` 最低 `2.110.5`，用于规避 middleware 的 Edge Runtime `process.version` 构建警告
 - 2026-12-16 核心收敛已落地（spec `docs/superpowers/specs/2026-12-15-core-simplification-design.md`，文件本身是双重编码乱码，需 GBK→UTF-8 解码阅读）：编辑器左侧折叠列表 + 平铺写法标签、关联提示/取消关联、切换可撤销；AI/JD 入口已移出编辑器（代码与路由保留）
