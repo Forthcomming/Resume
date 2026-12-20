@@ -4,6 +4,7 @@ import {
   editSectionContentAdaptive,
 } from "@/lib/ai/edit-section";
 import { AIError } from "@/lib/ai/deepseek";
+import { requireAiAccess } from "@/lib/ai/server-access";
 import type { AIEditAnswers, EditTarget } from "@/types/ai-edit";
 
 export const runtime = "nodejs";
@@ -47,6 +48,11 @@ export async function POST(request: Request) {
       { error: "缺少 target、content 或 instruction" },
       { status: 400 }
     );
+  }
+
+  const access = await requireAiAccess(request);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {

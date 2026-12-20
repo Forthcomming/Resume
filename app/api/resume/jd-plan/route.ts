@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AIError } from "@/lib/ai/deepseek-client";
 import { generateJdAdaptationPlan } from "@/lib/ai/jd-plan";
+import { requireAiAccess } from "@/lib/ai/server-access";
 import { normalizeResumeContent, type ResumeContent } from "@/lib/resume/content";
 import { parseSectionSubVersionsStore } from "@/lib/resume/versions";
 
@@ -33,6 +34,11 @@ export async function POST(request: Request) {
       { error: "当前简历内容或版本数据无效" },
       { status: 400 }
     );
+  }
+
+  const access = await requireAiAccess(request);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { extractResumeText, ExtractError } from "@/lib/resume/extract";
 import { extractAvatarFromResumeFile } from "@/lib/resume/avatar-from-file";
 import { parseResumeText, AIError } from "@/lib/ai/deepseek";
+import { requireAiAccess } from "@/lib/ai/server-access";
 import { createResume } from "@/services/resumes";
 
 export const runtime = "nodejs";
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
 
   if (!file) {
     return NextResponse.json({ error: "未收到文件" }, { status: 400 });
+  }
+
+  const access = await requireAiAccess(request);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {

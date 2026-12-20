@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkResumeAgainstJd } from "@/lib/ai/jd-check";
 import { AIError } from "@/lib/ai/deepseek";
+import { requireAiAccess } from "@/lib/ai/server-access";
 import { normalizeResumeContent, type ResumeContent } from "@/lib/resume/content";
 
 export const runtime = "nodejs";
@@ -24,6 +25,11 @@ export async function POST(request: Request) {
       { error: "缺少 content 或 jobDescription" },
       { status: 400 }
     );
+  }
+
+  const access = await requireAiAccess(request);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
   try {
