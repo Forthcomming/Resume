@@ -15,34 +15,34 @@ export function HeroSection() {
         <div className="flex flex-col items-center text-center">
           <p className="hero-fade-up inline-flex items-center gap-2 rounded-full bg-signal-soft px-3.5 py-1.5 text-[12px] font-medium text-signal-ink" style={{ animationDelay: "1.5s" }}>
             <span className="h-1.5 w-1.5 rounded-full bg-signal" />
-            模块化简历工具 · 经历 × 写法 × 组合
+            校招简历 · 好写法不该只用一次
           </p>
           <h1 className="mt-4 text-[32px] font-bold leading-[1.16] tracking-tight text-landing-ink md:text-[42px] lg:text-[48px]">
-            <span className="hero-word" style={{ animationDelay: "2.0s" }}>经历</span>
-            <span className="hero-word" style={{ animationDelay: "2.12s" }}>只写</span>
-            <span className="hero-word" style={{ animationDelay: "2.24s" }}>一次,</span>
+            <span className="hero-word" style={{ animationDelay: "2.0s" }}>你的</span>
+            <span className="hero-word" style={{ animationDelay: "2.12s" }}>文件夹里，</span>
             <br className="hidden sm:block" />
-            <span className="hero-word" style={{ animationDelay: "2.38s" }}>简历</span>
-            <span className="hero-word text-signal" style={{ animationDelay: "2.52s" }}>各取所需</span>
-            <span className="hero-word" style={{ animationDelay: "2.64s" }}>。</span>
+            <span className="hero-word" style={{ animationDelay: "2.26s" }}>躺着</span>
+            <span className="hero-word text-signal" style={{ animationDelay: "2.38s" }}>几份</span>
+            <span className="hero-word" style={{ animationDelay: "2.5s" }}>「简历_final.docx」？</span>
           </h1>
           <p className="hero-fade-up mt-4 max-w-xl text-[15px] leading-relaxed text-landing-muted md:text-[16px]" style={{ animationDelay: "2.55s" }}>
-            结构化经历库打底,每段经历可存多种写法。为每个岗位挑选组合、实时预览、导出
-            PDF——AI 改写由平台直接提供。
+            里面最可惜的，是那些磨了半天、却只用了一次的句子。
+            <br className="hidden md:block" />
+            ResumeKit 把每段经历和它的不同写法收在一处。写一次，留几种，投递时挑着用。
           </p>
 
           <div className="hero-fade-up mt-6 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: "2.7s" }}>
             <EnterSystemButton className="inline-flex h-11 items-center rounded-xl bg-signal px-7 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(124,92,252,0.4)] transition-all hover:bg-signal-deep">
-              开始使用
+              开始整理我的经历
             </EnterSystemButton>
             <a
-              href="#features"
+              href="#stories"
               className="inline-flex items-center gap-2 text-[14px] font-medium text-signal transition-opacity hover:opacity-80"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-signal-soft">
                 <ArrowDown size={13} strokeWidth={2.5} />
               </span>
-              看看怎么用
+              看看三种写法
             </a>
           </div>
         </div>

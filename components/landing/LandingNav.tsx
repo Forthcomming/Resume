@@ -30,7 +30,7 @@ export function LandingNav() {
 
         <div className="ml-auto">
           <EnterSystemButton className="inline-flex h-9 items-center rounded-xl bg-signal px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep">
-            开始使用
+            开始整理我的经历
           </EnterSystemButton>
         </div>
       </div>
