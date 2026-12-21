@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { EnsureAnonymousSession } from "@/components/auth/EnsureAnonymousSession";
 import { ExperienceLibrary } from "@/components/experiences/ExperienceLibrary";
 import { TopNav } from "@/components/layout/TopNav";
@@ -9,7 +10,9 @@ export default async function ExperiencesPage() {
     <div className="min-h-screen">
       <EnsureAnonymousSession />
       <TopNav activeHref="/experiences" />
-      <ExperienceLibrary initialLibrary={library} />
+      <Suspense>
+        <ExperienceLibrary initialLibrary={library} />
+      </Suspense>
     </div>
   );
 }
