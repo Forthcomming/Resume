@@ -130,7 +130,7 @@ function EntryRow({
       {shared ? (
         <span className="hidden shrink-0 items-center gap-0.5 rounded-full bg-signal-soft px-1.5 py-0.5 text-[8px] text-signal-ink md:flex">
           <Link2 size={7} className="text-signal" />
-          共用 · 同步2份
+          共用 · 同步 2 份
         </span>
       ) : null}
       <MiniToggle enabled={enabled} />
@@ -161,7 +161,7 @@ function PickerPanel({ sceneT }: { sceneT: number }) {
 
 function PhrasingDropdown({ sceneT }: { sceneT: number }) {
   return (
-    <div className="absolute left-[24%] top-[34%] z-30 w-20 overflow-hidden rounded-lg border border-ink-soft/10 bg-white py-0.5 shadow-[0_12px_32px_rgba(15,25,36,0.18)] sm:w-28 sm:rounded-xl">
+    <div className="absolute left-[28%] top-[34%] z-30 w-20 overflow-hidden rounded-lg border border-ink-soft/10 bg-white py-0.5 shadow-[0_12px_32px_rgba(15,25,36,0.18)] sm:left-[48%] sm:w-28 sm:rounded-xl">
       {HERO_PHRASINGS.map((item, index) => {
         const active = index === 0;
         const hover = item === "运营向" && sceneT >= 2;
@@ -230,14 +230,14 @@ function ResumePreview({ inserted, operationActive, campusHidden }: { inserted: 
         </div>
         <PreviewEntry
           company={HERO_DEMO_ENTRIES.byteDance.label}
-          role="产品运营"
-          bullets={["搭建创作者分层体系，内容供给提升 34%", "平台级活动 DAU 峰值提升 12%"]}
+          role={HERO_DEMO_ENTRIES.byteDance.meta}
+          bullets={["协助搭建创作者分层体系，创作者留存提升 18%", "参与平台级活动策划，活动页 UV 提升 26%"]}
         />
         {inserted ? (
           <div key={operationActive ? "operation" : "product"} className="hero-line-swap">
             <PreviewEntry
               company={HERO_DEMO_ENTRIES.tencent.label}
-              role={operationActive ? "运营向写法" : "产品向写法"}
+              role={HERO_DEMO_ENTRIES.tencent.meta}
               bullets={bullets}
               highlight
             />
@@ -255,7 +255,7 @@ function ResumePreview({ inserted, operationActive, campusHidden }: { inserted: 
         <div className={clsx("overflow-hidden transition-all duration-500", campusHidden ? "max-h-0 opacity-0" : "max-h-14 opacity-100 sm:max-h-20")}>
           <PreviewEntry
             company={HERO_DEMO_ENTRIES.campus.label}
-            role="队长"
+            role={HERO_DEMO_ENTRIES.campus.meta}
             bullets={["组织跨专业团队完成校园服务 prototype 并获奖"]}
           />
         </div>
