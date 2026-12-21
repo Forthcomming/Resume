@@ -1,5 +1,6 @@
 import { ArrowDown } from "lucide-react";
-import { HeroMockup, HeroBurst } from "./HeroMockup";
+import { HeroMockup } from "./HeroMockup";
+import { HeroBurst } from "./HeroBurst";
 import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function HeroSection() {
