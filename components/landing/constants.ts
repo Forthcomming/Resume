@@ -1,4 +1,4 @@
-export const NAV_LINKS = [
+﻿export const NAV_LINKS = [
   { label: "核心功能", href: "#features" },
   { label: "工作流程", href: "#workflow" },
   { label: "写法示例", href: "#stories" },
@@ -54,24 +54,6 @@ export const WORKFLOW_STEPS = [
     label: "导出 PDF",
     description: "导出与预览一致的 PDF。",
     accent: "ink" as const,
-  },
-] as const;
-
-export const PAIN_SOLUTIONS = [
-  {
-    pain: "每投一个岗位就改一次简历，效率好低。",
-    solutionTitle: "不用一份投天下，也不用每家重写。",
-    solutionBody: "投新岗位时，挑相关经历，隐藏不相关内容，微调后导出。",
-  },
-  {
-    pain: "同一段实习，投产品写一版，投运营又得写一版。",
-    solutionTitle: "事实不变，表达可以多备几种。",
-    solutionBody: "产品向、运营向、数据向跟着经历走。下次直接切换。",
-  },
-  {
-    pain: "刚在字节版补了最新进展，腾讯版还停在上周。",
-    solutionTitle: "简历可以很多份，经历不用复制很多份。",
-    solutionBody: "共用经历改一次，用到的简历一起更新；要单独改，也能拆出来。",
   },
 ] as const;
 

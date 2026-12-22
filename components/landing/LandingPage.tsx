@@ -1,8 +1,6 @@
 import { HeroSection } from "./HeroSection";
 import { LandingNav } from "./LandingNav";
 import { FeaturesSection } from "./FeaturesSection";
-import { ProblemSection } from "./ProblemSection";
-import { InsightSection } from "./InsightSection";
 import { WorkflowSection } from "./WorkflowSection";
 import { StoryCardsSection } from "./StoryCardsSection";
 import { FAQSection } from "./FAQSection";
@@ -19,8 +17,6 @@ export function LandingPage() {
       <LandingNav />
       <HeroSection />
       <StoryCardsSection />
-      <ProblemSection />
-      <InsightSection />
       <FeaturesSection />
       <WorkflowSection />
       <FAQSection />
