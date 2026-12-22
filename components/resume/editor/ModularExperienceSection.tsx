@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronDown, ChevronRight, ChevronUp, FolderKanban, GripVertical, Plus, Settings2, Trash2 } from "lucide-react";
+import { Briefcase, ChevronRight, FolderKanban, GripVertical, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { BulletList, SummaryField, TagInput, TextField } from "./forms/fields";
 import { DateRangeField } from "./forms/DateRangeField";
@@ -176,18 +176,16 @@ export function ModularExperienceSection({
                   <ChevronRight size={14} className={clsx("shrink-0 text-ink-muted transition-transform", expanded && "rotate-90")} />
                   <span className="truncate">{label}</span>
                 </button>
-                {entry.versions.length > 1 || usedBy.length > 0 ? (
-                  <PhrasingSwitcher
-                    label={label}
-                    versions={entry.versions}
-                    activeVersionId={entry.activeVersionId}
-                    onSelect={(versionId) => switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)}
-                    onManage={() => {
-                      void refreshUsage();
-                      setManageId(entryId);
-                    }}
-                  />
-                ) : null}
+                <PhrasingSwitcher
+                  label={label}
+                  versions={entry.versions}
+                  activeVersionId={entry.activeVersionId}
+                  onSelect={(versionId) => switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)}
+                  onManage={() => {
+                    void refreshUsage();
+                    setManageId(entryId);
+                  }}
+                />
                 <SharedBadge usedBy={usedBy} />
                 <button
                   type="button"
@@ -222,22 +220,6 @@ export function ModularExperienceSection({
 
               {expanded ? (
                 <div id={`entry-body-${entryId}`} className="mt-3 border-t border-ink-soft/10 pt-3">
-                  <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="flex-1" />
-                    {usedBy.length === 0 && entry.versions.length === 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void refreshUsage();
-                          setManageId(entryId);
-                        }}
-                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink"
-                      >
-                        <Settings2 size={12} />
-                        写法管理…
-                      </button>
-                    ) : null}
-                  </div>
                   {sectionId === "work" ? (
                     <WorkFields entry={active.content as WorkEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, next))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
                   ) : (

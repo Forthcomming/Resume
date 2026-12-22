@@ -29,6 +29,7 @@ export function RichTextInput({
   placeholder,
   multiline = false,
   rows = 4,
+  allowLineBreaks = multiline,
   className,
 }: {
   value: string;
@@ -36,6 +37,7 @@ export function RichTextInput({
   placeholder?: string;
   multiline?: boolean;
   rows?: number;
+  allowLineBreaks?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -76,7 +78,7 @@ export function RichTextInput({
       return;
     }
     if (event.key === "Enter") {
-      if (!multiline) {
+      if (!multiline || !allowLineBreaks) {
         event.preventDefault();
         return;
       }
@@ -90,7 +92,7 @@ export function RichTextInput({
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const text = event.clipboardData.getData("text/plain");
-    const sanitized = multiline
+    const sanitized = multiline && allowLineBreaks
       ? unwrapSoftWrappedNewlines(text)
       : text.replace(/\s+/g, " ").trim();
     document.execCommand("insertText", false, sanitized);
@@ -120,7 +122,7 @@ export function RichTextInput({
         suppressContentEditableWarning
         className={clsx(
           richFieldClass(filled, multiline),
-          multiline ? "whitespace-pre-wrap" : "overflow-hidden whitespace-nowrap",
+          multiline ? "whitespace-pre-wrap" : "overflow-x-auto overflow-y-hidden whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           className
         )}
         style={

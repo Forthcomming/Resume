@@ -14,13 +14,41 @@ function Emphasis({ text }: { text: string }) {
   return <strong>{plainText(text)}</strong>;
 }
 
+function InlineText({ text, boldPrefixLength = 0 }: { text: string; boldPrefixLength?: number }) {
+  let plainOffset = 0;
+  return (
+    <>
+      {parseInlineBoldSegments(text).map((segment, index) => {
+        const start = plainOffset;
+        plainOffset += segment.value.length;
+        const forcedLength = Math.min(
+          segment.value.length,
+          Math.max(0, boldPrefixLength - start)
+        );
+        const parts = [
+          { value: segment.value.slice(0, forcedLength), bold: true },
+          { value: segment.value.slice(forcedLength), bold: segment.type === "bold" },
+        ].filter(({ value }) => value);
+        return parts.map((part, partIndex) =>
+          part.bold ? (
+            <strong key={`${index}-${partIndex}`}>{part.value}</strong>
+          ) : (
+            <span key={`${index}-${partIndex}`}>{part.value}</span>
+          )
+        );
+      })}
+    </>
+  );
+}
+
 function Items({ items }: { items: string[] }) {
   const visible = items.filter((item) => item.trim());
   if (!visible.length) return null;
   return <ul>{visible.map((item, index) => {
-    const text = plainText(item).trim();
+    const source = item.trim();
+    const text = plainText(source);
     const label = text.match(/^[^：:；;，,:\s\n]{1,24}[：:]/)?.[0];
-    return <li key={index}>{label ? <><Emphasis text={label} />{text.slice(label.length)}</> : text}</li>;
+    return <li key={index}><InlineText text={source} boldPrefixLength={label?.length ?? 0} /></li>;
   })}</ul>;
 }
 
@@ -58,7 +86,7 @@ export function ReferenceResumeContent({
     info.website, info.github, info.linkedin,
   ].filter(Boolean);
 
-  const advantages = plainText(summary.text).split(/\n+/).filter((line) => line.trim());
+  const advantages = summary.text.split(/\n+/).filter((line) => line.trim());
   const skillItems = skills.categories
     .map((item) => [item.label, item.items.join("，")].filter(Boolean).join("："))
     .filter(Boolean);
@@ -68,8 +96,8 @@ export function ReferenceResumeContent({
       <header className="reference-resume-header">
         <div>
           <h1><Emphasis text={info.name || "你的姓名"} /></h1>
-          {contacts.length > 0 && <p className="reference-resume-contact">{contacts.map((item) => <span key={item}>{item}</span>)}</p>}
-          {extras.length > 0 && <p className="reference-resume-contact-extra">{extras.join("；")}</p>}
+          {contacts.length > 0 && <p className="reference-resume-contact">{contacts.map((item) => <span key={item}><InlineText text={item} /></span>)}</p>}
+          {extras.length > 0 && <p className="reference-resume-contact-extra"><InlineText text={extras.join("；")} /></p>}
         </div>
         {info.avatar.trim() && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -93,9 +121,9 @@ export function ReferenceResumeContent({
             <div className="reference-resume-inset" key={index}>
               <div className="reference-resume-education-row">
                 <span>{dates(entry.startDate, entry.endDate)}</span>
-                <span><Emphasis text={entry.school} />{plainText([entry.schoolTag, entry.city].filter(Boolean).map((x) => ` · ${x}`).join(""))}</span>
-                <span>{plainText([entry.major, entry.college].filter(Boolean).join(" · "))}</span>
-                <span>{plainText([entry.degree, entry.studyType, entry.gpa && `GPA ${entry.gpa}`].filter(Boolean).join(" "))}</span>
+                <span><Emphasis text={entry.school} /><InlineText text={[entry.schoolTag, entry.city].filter(Boolean).map((x) => ` · ${x}`).join("")} /></span>
+                <span><InlineText text={[entry.major, entry.college].filter(Boolean).join(" · ")} /></span>
+                <span><InlineText text={[entry.degree, entry.studyType, entry.gpa && `GPA ${entry.gpa}`].filter(Boolean).join(" ")} /></span>
               </div>
               <Items items={entry.notes} />
             </div>
@@ -111,10 +139,10 @@ export function ReferenceResumeContent({
               <div className="reference-resume-work-row">
                 <span aria-hidden="true">▪</span>
                 <Emphasis text={dates(entry.startDate, entry.endDate)} />
-                <span><Emphasis text={entry.company} />{entry.location && ` · ${plainText(entry.location)}`}</span>
+                <span><Emphasis text={entry.company} />{entry.location && <> · <InlineText text={entry.location} /></>}</span>
                 <Emphasis text={entry.title} />
               </div>
-              {entry.summary?.trim() && <p className="reference-resume-entry-summary">{plainText(entry.summary)}</p>}
+              {entry.summary?.trim() && <p className="reference-resume-entry-summary"><InlineText text={entry.summary} /></p>}
               <Items items={entry.bullets} />
             </div>
           ))}
@@ -133,7 +161,7 @@ export function ReferenceResumeContent({
                 <Emphasis text={entry.role} />
               </div>
               {[entry.summary, ...entry.techStack, entry.link].filter(Boolean).length > 0 && (
-                <p className="reference-resume-entry-summary">{plainText([entry.summary, ...entry.techStack, entry.link].filter(Boolean).join(" · "))}</p>
+                <p className="reference-resume-entry-summary"><InlineText text={[entry.summary, ...entry.techStack, entry.link].filter(Boolean).join(" · ")} /></p>
               )}
               <Items items={entry.bullets} />
             </div>

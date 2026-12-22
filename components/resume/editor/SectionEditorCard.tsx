@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Settings2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import clsx from "clsx";
 import type { EditorSection } from "./sections";
 import { SectionForm } from "./forms/SectionForms";
@@ -68,7 +68,7 @@ export function SectionEditorCard({
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const bodyId = `section-body-${section.id}`;
   const shared = usedBy.length > 0;
-  const showSwitcher = hasPhrasing && (versions.length > 1 || shared);
+  const showSwitcher = hasPhrasing;
 
   const openManage = () => {
     void refreshUsage();
@@ -129,18 +129,6 @@ export function SectionEditorCard({
           {hasPhrasing && shared ? (
             <div className="mb-3 rounded-xl bg-amber-50/60 px-3 py-2">
               <PhrasingSharedNotice usedBy={usedBy} onUnlink={onUnlink} />
-            </div>
-          ) : null}
-          {hasPhrasing && !shared && versions.length === 1 ? (
-            <div className="mb-3 flex justify-end">
-              <button
-                type="button"
-                onClick={openManage}
-                className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink"
-              >
-                <Settings2 size={12} />
-                写法管理…
-              </button>
             </div>
           ) : null}
           <SectionForm

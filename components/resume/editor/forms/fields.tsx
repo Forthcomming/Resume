@@ -201,7 +201,7 @@ export function AddButton({
   );
 }
 
-/** Optional one-line entry summary with optional AI trigger (Task 6 wires AI). */
+/** Optional auto-wrapping entry summary with optional AI trigger (Task 6 wires AI). */
 export function SummaryField({
   label = "总结句",
   value,
@@ -232,6 +232,9 @@ export function SummaryField({
             value={value}
             onChange={onChange}
             placeholder="一句概括（可选）"
+            multiline
+            rows={2}
+            allowLineBreaks={false}
           />
         </div>
         {onToggleAI && (
