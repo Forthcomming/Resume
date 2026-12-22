@@ -21,7 +21,7 @@ export function ProblemSection() {
               key={item.pain}
               data-reveal
               style={{ transitionDelay: `${i * 110}ms` }}
-              className="grid gap-3 md:grid-cols-[minmax(0,0.92fr)_3.5rem_minmax(0,1.08fr)] md:items-stretch"
+              className="grid gap-3 md:grid-cols-[minmax(0,0.92fr)_3.5rem_minmax(0,1.08fr)] md:items-center"
             >
               <div className="rounded-[18px] border border-line bg-white/60 p-5 md:p-6">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-red-50 text-red-400">
