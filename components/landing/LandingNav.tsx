@@ -50,22 +50,30 @@ export function LandingNav() {
         </div>
       </div>
 
-      {menuOpen ? (
-        <div className="border-t border-white/70 bg-white/95 px-6 py-3 shadow-[0_18px_42px_rgba(42,29,94,0.12)] backdrop-blur-xl md:hidden">
-          <nav className="mx-auto flex max-w-content flex-col">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3 py-3 text-[14px] font-medium text-landing-ink transition-colors hover:bg-fog-soft"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+      <div
+        aria-hidden={!menuOpen}
+        className={`bg-white/95 shadow-[0_18px_42px_rgba(42,29,94,0.12)] backdrop-blur-xl transition-opacity duration-200 md:hidden ${
+          menuOpen ? "border-t border-white/70 opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        <div className={`grid transition-[grid-template-rows] duration-200 ${menuOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+          <div className="overflow-hidden">
+            <nav className="mx-auto flex max-w-content flex-col px-6 py-3">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  tabIndex={menuOpen ? 0 : -1}
+                  className="rounded-xl px-3 py-3 text-[14px] font-medium text-landing-ink transition-colors hover:bg-fog-soft"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+          </div>
         </div>
-      ) : null}
+      </div>
     </header>
   );
 }

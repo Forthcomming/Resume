@@ -20,9 +20,9 @@ export function FinalCTASection() {
           <p className="mx-auto mt-4 max-w-md text-[14px] leading-relaxed text-[#B8AEF0]">
             把经历和写法收在一处。下次投递，挑出来，微调，导出。
           </p>
-          <EnterSystemButton className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-signal px-7 text-[15px] font-medium text-white shadow-[0_8px_28px_rgba(124,92,252,0.5)] transition-all hover:bg-signal-deep">
+          <EnterSystemButton className="group mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-signal px-7 text-[15px] font-medium text-white shadow-[0_8px_28px_rgba(124,92,252,0.5)] transition-all hover:-translate-y-0.5 hover:bg-signal-deep active:translate-y-0 active:scale-[0.98]">
             开始整理我的经历
-            <ArrowRight size={16} strokeWidth={2.2} />
+            <ArrowRight size={16} strokeWidth={2.2} className="transition-transform duration-300 group-hover:translate-x-1" />
           </EnterSystemButton>
           <p className="mt-4 text-[13px] text-[#8f86b8]">
             匿名可用 · AI 无需配置 · 可导出 PDF
