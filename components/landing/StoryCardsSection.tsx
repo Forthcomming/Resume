@@ -95,9 +95,6 @@ export function StoryCardsSection() {
             <h3 className="mt-3 text-[18px] font-bold tracking-tight text-landing-ink">
               校园活动报名优化
             </h3>
-            <p className="mt-2 text-[12px] leading-relaxed text-landing-muted">
-              三种写法共用同一组事实，不因为岗位不同而改动经历本身。
-            </p>
             <ul className="mt-5 flex-1 space-y-3">
               {SHARED_FACTS.map((fact) => (
                 <li key={fact} className="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
@@ -106,9 +103,6 @@ export function StoryCardsSection() {
                 </li>
               ))}
             </ul>
-            <div className="mt-6 rounded-xl border border-white/80 bg-white/75 px-3 py-2.5 text-[12px] leading-relaxed text-landing-muted">
-              变化的，是切入角度和表达顺序。
-            </div>
           </aside>
 
           <div className="grid gap-4 md:grid-cols-3">

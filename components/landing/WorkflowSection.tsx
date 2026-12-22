@@ -33,9 +33,6 @@ export function WorkflowSection() {
           <h2 data-reveal className="text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
             第一次慢一点，以后每次都快。
           </h2>
-          <p data-reveal className="mt-4 text-[15px] leading-relaxed text-landing-muted">
-            把重复劳动前置成一次整理：先建库，之后每次只做选择和微调。
-          </p>
         </div>
 
         <div data-reveal className="relative mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-3 shadow-landing backdrop-blur-sm md:block md:p-5">

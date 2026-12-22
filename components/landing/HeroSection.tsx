@@ -33,8 +33,6 @@ export function HeroSection() {
           <p className="hero-fade-up mt-3 max-w-xl text-[15px] leading-relaxed text-landing-muted md:text-[16px]" style={{ animationDelay: "1.66s" }}>
             里面最可惜的，是那些磨了半天、却只用了一次的句子。
             <br className="hidden md:block" />
-            ResumeKit 把每段经历和它的不同写法收在一处。
-            <br className="hidden md:block" />
             写一次，留几种，投递时挑着用。
           </p>
 

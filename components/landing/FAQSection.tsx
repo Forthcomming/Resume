@@ -21,9 +21,6 @@ export function FAQSection() {
             <h2 className="mt-3 text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
               常见问题解答
             </h2>
-            <p className="mx-auto mt-4 max-w-md text-[14px] leading-relaxed text-landing-muted md:mx-0 md:text-[15px]">
-              关于多版简历、AI 改写和数据安全，先把关键问题说清楚。
-            </p>
             <p className="mt-5 text-[12px] font-medium text-landing-muted md:hidden">
               匿名即可开始 · AI 无需配置 Key · 可导出 PDF
             </p>

@@ -17,9 +17,6 @@ export function InsightSection() {
         <h2 className="mx-auto mt-3 max-w-2xl text-center text-[26px] font-bold leading-snug tracking-tight text-white md:text-[34px]">
           简历可以有很多份，经历只该有一份。
         </h2>
-        <p className="mx-auto mt-4 max-w-xl text-center text-[14px] leading-relaxed text-[#B8AEF0]">
-          每段经历单独保存，写法也放在经历下面。做简历时，只决定用哪几段、每段用哪种说法。
-        </p>
 
         {/* diagram */}
         <div className="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-6 md:mt-12 md:flex-row md:items-stretch md:gap-5">
@@ -41,7 +38,7 @@ export function InsightSection() {
                 ))}
               </div>
               <p className="mt-2.5 text-[11px] leading-relaxed text-[#8f86b8]">
-                改一处，所有用到它的简历同步更新
+                改一处，多份同步
               </p>
             </div>
             <div className="mt-2.5 hidden rounded-xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07] md:block">
@@ -73,15 +70,12 @@ export function InsightSection() {
                 <div>
                   <p className="text-[13px] font-semibold text-white">{r.name}</p>
                   <p className="mt-0.5 text-[10.5px] text-[#8f86b8]">
-                    字节实习选了{r.picks[0] ? "「产品向」" : r.picks[1] ? "「运营向」" : "「数据向」"}写法
+                    使用{r.picks[0] ? "「产品向」" : r.picks[1] ? "「运营向」" : "「数据向」"}
                   </p>
                 </div>
                 <span className="rounded-full bg-signal/20 px-2.5 py-1 text-[10.5px] font-medium text-[#CBBFFF]">可导出</span>
               </div>
             ))}
-            <p className="pt-1 text-[11px] leading-relaxed text-[#8f86b8]">
-              两份简历互不干扰，却共用同一段经历。
-            </p>
           </div>
         </div>
       </div>
