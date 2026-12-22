@@ -6,13 +6,14 @@ import clsx from "clsx";
 import { BulletList, SummaryField, TagInput, TextField } from "./forms/fields";
 import { DateRangeField } from "./forms/DateRangeField";
 import { SectionVersionModal } from "./SectionVersionModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { EditableSectionTitle } from "./EditableSectionTitle";
 import { ExperienceLibraryPicker } from "./ExperienceLibraryPicker";
-import { PhrasingSharedNotice, PhrasingSwitcher, SharedBadge, confirmUnlink } from "./Phrasing";
+import { PhrasingSharedNotice, PhrasingSwitcher, SharedBadge } from "./Phrasing";
 import type { PhrasingUsage, UsedElsewhere } from "./hooks/usePhrasingUsage";
+import { useUnlinkPhrasingConfirmation } from "./hooks/useUnlinkPhrasingConfirmation";
 import type { SharedSectionLibrary } from "@/lib/resume/shared-library";
 import type { DateDisplayFormat } from "@/lib/resume/date-display";
-import { unlinkedPhrasingName } from "@/lib/resume/phrasing-usage";
 import { deleteLocalSharedEntryVersion } from "@/lib/resume/shared-library-storage";
 import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
 import {
@@ -31,21 +32,20 @@ import {
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 
-/** Removes the phrasing from the shared library first; false (with an explanation) when it is still in use. */
+/** Removes the phrasing from the shared library first; returns an explanation when it is still in use. */
 function removeSharedEntryVersion(
   store: SectionSubVersionsStore,
   sectionId: EntrySectionId,
   entryId: string,
   versionId: string
-): boolean {
+): string | null {
   const entry = store.entrySections[sectionId].entries[entryId];
-  if (!entry || entry.activeVersionId === versionId) return false;
+  if (!entry || entry.activeVersionId === versionId) return "当前简历正在使用这个写法，请先切换到其他写法再删除。";
   try {
     deleteLocalSharedEntryVersion(sectionId, entryId, versionId, store);
-    return true;
+    return null;
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : "无法删除该写法");
-    return false;
+    return err instanceof Error ? err.message : "无法删除该写法";
   }
 }
 
@@ -90,6 +90,8 @@ export function ModularExperienceSection({
   const [dragging, setDragging] = useState<number | null>(null);
   const [dragReadyId, setDragReadyId] = useState<string | null>(null);
   const [manageId, setManageId] = useState<string | null>(null);
+  const [removeEntryConfirm, setRemoveEntryConfirm] = useState<{ entryId: string; label: string } | null>(null);
+  const { requestUnlink, unlinkDialog } = useUnlinkPhrasingConfirmation(freshUsageOf, resumeTitle);
   const kind = sectionId === "work" ? "实习" : "项目";
   const expandNewEntry = useRef(false);
   const lastEntryId = section.order.at(-1);
@@ -209,12 +211,13 @@ export function ModularExperienceSection({
                   <PhrasingSharedNotice
                     usedBy={usedBy}
                     onUnlink={() => {
-                      void (async () => {
-                        const freshUsedBy = await freshUsageOf({ sectionId, entryId, versionId: active.id });
-                        if (freshUsedBy.length === 0) return;
-                        const name = unlinkedPhrasingName(active.name, resumeTitle, names);
-                        if (confirmUnlink(name, freshUsedBy)) addPhrasing(name, `已取消共用，当前简历改用「${name}」`);
-                      })();
+                      requestUnlink({
+                        target: { sectionId, entryId, versionId: active.id },
+                        activeName: active.name,
+                        existingNames: names,
+                        initialUsedBy: usedBy,
+                        onConfirm: (name) => addPhrasing(name, `已取消共用，当前简历改用「${name}」`),
+                      });
                     }}
                   />
                 </div>
@@ -244,12 +247,12 @@ export function ModularExperienceSection({
                     <ProjectFields entry={active.content as ProjectEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, next))} dateDisplayFormat={dateDisplayFormat} onDateDisplayFormatChange={onDateDisplayFormatChange} />
                   )}
                   <div className="mt-4 flex justify-end">
-                    <button type="button" onClick={() => { if (window.confirm(`确定将「${label}」从当前简历移除？这段经历仍保留在「我的经历」里，可随时再添加。`)) updateStore((value) => deleteEntryModule(value, sectionId, entryId)); }} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] text-ink-muted hover:bg-red-50 hover:text-red-600"><Trash2 size={12} />从当前简历移除</button>
+                    <button type="button" onClick={() => setRemoveEntryConfirm({ entryId, label })} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] text-ink-muted hover:bg-red-50 hover:text-red-600"><Trash2 size={12} />从当前简历移除</button>
                   </div>
                 </div>
               ) : null}
 
-              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => versionId !== active.id && switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => { if (removeSharedEntryVersion(store, sectionId, entryId, versionId)) updateStore((value) => deleteEntryVersion(value, sectionId, entryId, versionId)); }} deleteBlockedReason={blockedReason} usageOf={usageOf} onClose={() => setManageId(null)} />
+              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => versionId !== active.id && switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => { const error = removeSharedEntryVersion(store, sectionId, entryId, versionId); if (!error) updateStore((value) => deleteEntryVersion(value, sectionId, entryId, versionId)); return error; }} deleteBlockedReason={blockedReason} usageOf={usageOf} onClose={() => setManageId(null)} />
             </div>
           );
         })}
@@ -258,6 +261,20 @@ export function ModularExperienceSection({
           <button type="button" onClick={() => { expandNewEntry.current = true; updateStore((value) => addEntryModule(value, sectionId)); }} className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#C9C2E8] text-[12px] font-medium text-ink-soft transition-colors hover:border-signal hover:bg-white hover:text-signal"><Plus size={14} />新写一段{kind}经历</button>
         </div>
       </div>
+      {unlinkDialog}
+      <ConfirmDialog
+        open={removeEntryConfirm !== null}
+        title="从当前简历移除？"
+        description={removeEntryConfirm ? `确定将「${removeEntryConfirm.label}」从当前简历移除？这段经历仍保留在「我的经历」里，可随时再添加。` : undefined}
+        confirmLabel="移除"
+        tone="danger"
+        onConfirm={() => {
+          if (!removeEntryConfirm) return;
+          updateStore((value) => deleteEntryModule(value, sectionId, removeEntryConfirm.entryId));
+          setRemoveEntryConfirm(null);
+        }}
+        onClose={() => setRemoveEntryConfirm(null)}
+      />
     </div>
   );
 }
