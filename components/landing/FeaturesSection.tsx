@@ -85,10 +85,10 @@ export function FeaturesSection() {
                       腾讯 · 内容生态实习
                     </h4>
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      <span className="rounded-full border border-line px-2.5 py-1 text-[11px] text-landing-muted">
+                      <span className="rk-feature-product-pill rounded-full border border-transparent bg-signal px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_4px_12px_rgba(124,92,252,0.28)]">
                         产品向
                       </span>
-                      <span className="rounded-full bg-signal px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_4px_12px_rgba(124,92,252,0.28)]">
+                      <span className="rk-feature-operation-pill rounded-full border border-line px-2.5 py-1 text-[11px] text-landing-muted">
                         运营向
                       </span>
                       <span className="rounded-full border border-line px-2.5 py-1 text-[11px] text-landing-muted">
@@ -96,15 +96,23 @@ export function FeaturesSection() {
                       </span>
                     </div>
                     <div className="mt-4 rounded-xl bg-fog-soft p-3">
-                      <p className="text-[11px] font-medium text-signal">当前使用：运营向</p>
-                      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
-                        策划并执行 3 场内容活动，推动社群活跃度提升 24%
-                      </p>
+                      <div className="grid text-[11px] font-medium text-signal">
+                        <span className="rk-feature-label-before col-start-1 row-start-1">当前使用：产品向</span>
+                        <span className="rk-feature-label-after col-start-1 row-start-1 opacity-0">当前使用：运营向</span>
+                      </div>
+                      <div className="mt-1.5 grid text-[12px] leading-relaxed text-ink-soft">
+                        <p className="rk-feature-copy-before col-start-1 row-start-1">
+                          跟进内容生态创作者分层需求，整理反馈并推动方案上线
+                        </p>
+                        <p className="rk-feature-copy-after col-start-1 row-start-1 opacity-0">
+                          落地创作者分层运营策略，内容供给提升 34%
+                        </p>
+                      </div>
                     </div>
                   </div>
 
                   <div className="hidden items-center justify-center text-signal md:flex">
-                    <ArrowRight className="h-5 w-5" strokeWidth={2.2} />
+                    <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={2.2} />
                   </div>
 
                   <div className="hidden rounded-2xl border border-line bg-[#FCFBFF] p-4 shadow-sm md:block">
@@ -121,14 +129,20 @@ export function FeaturesSection() {
                     </h4>
                     <div className="mt-4 hidden space-y-2 md:block">
                       <div className="h-1.5 w-11/12 rounded-full bg-[#DDD7F5]" />
-                      <div className="h-1.5 w-full rounded-full bg-signal/35" />
+                      <div className="rk-feature-a4-line h-1.5 w-full origin-left rounded-full bg-signal/35" />
                       <div className="h-1.5 w-9/12 rounded-full bg-[#DDD7F5]" />
                       <div className="h-1.5 w-10/12 rounded-full bg-[#DDD7F5]" />
                     </div>
-                    <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-signal-soft px-2.5 py-1 text-[10px] font-medium text-signal-ink">
-                      <CheckCircle2 size={11} strokeWidth={2.4} />
-                      已切到「运营向」
-                    </p>
+                    <div className="mt-4 grid">
+                      <span className="rk-feature-label-before col-start-1 row-start-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-signal-soft px-2.5 py-1 text-[10px] font-medium text-signal-ink">
+                        <CheckCircle2 size={11} strokeWidth={2.4} />
+                        当前使用「产品向」
+                      </span>
+                      <span className="rk-feature-label-after col-start-1 row-start-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-signal-soft px-2.5 py-1 text-[10px] font-medium text-signal-ink opacity-0">
+                        <CheckCircle2 size={11} strokeWidth={2.4} />
+                        已切到「运营向」
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -138,7 +152,7 @@ export function FeaturesSection() {
           <article
             data-reveal
             style={{ transitionDelay: "90ms" }}
-            className="rounded-[24px] border border-white/80 bg-white p-6 shadow-landing transition-all duration-300 hover:-translate-y-1 hover:shadow-landing-lg md:col-span-2"
+            className="group rounded-[24px] border border-white/80 bg-white p-6 shadow-landing transition-all duration-300 hover:-translate-y-1 hover:shadow-landing-lg md:col-span-2"
           >
             <div className="flex items-center gap-3">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACCENT_STYLES[sync.accent]}`}>
@@ -158,7 +172,7 @@ export function FeaturesSection() {
               <div className="rounded-lg bg-white px-2.5 py-2 text-[11px] font-medium text-landing-ink shadow-sm">
                 经历更新
               </div>
-              <RefreshCw size={15} className="text-[#178A63]" strokeWidth={2.2} />
+              <RefreshCw size={15} className="text-[#178A63] transition-transform duration-300 group-hover:rotate-180" strokeWidth={2.2} />
               <div className="flex flex-col gap-1.5">
                 <span className="rounded-md bg-white px-2 py-1 text-[10px] text-landing-muted shadow-sm">
                   字节版

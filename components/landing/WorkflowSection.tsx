@@ -38,7 +38,8 @@ export function WorkflowSection() {
           </p>
         </div>
 
-        <div data-reveal className="mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-3 shadow-landing backdrop-blur-sm md:block md:p-5">
+        <div data-reveal className="relative mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-3 shadow-landing backdrop-blur-sm md:block md:p-5">
+          <span aria-hidden className="rk-workflow-line absolute bottom-3 left-8 right-8 h-[3px] rounded-full bg-gradient-to-r from-signal/15 via-signal/70 to-signal/15 shadow-[0_0_14px_rgba(124,92,252,0.3)]" />
           <ol className="grid gap-3 md:grid-cols-5">
             {WORKFLOW_STEPS.map((step, i) => {
               const Icon = STEP_ICONS[i];

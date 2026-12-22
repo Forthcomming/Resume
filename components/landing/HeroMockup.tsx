@@ -38,7 +38,7 @@ export function HeroMockup() {
       iv = setInterval(() => {
         if (!document.hidden && inView.current) setT((x) => x + 1);
       }, TICK);
-    }, 2650);
+    }, 2050);
     return () => {
       window.clearTimeout(start);
       if (iv) clearInterval(iv);
@@ -59,14 +59,14 @@ export function HeroMockup() {
   return (
     <div ref={rootRef} className="relative mx-auto w-full max-w-[720px] [perspective:1800px]">
       {/* entrance sweep: device rotates in from a tilted 3D pose, once */}
-      <div className="hero-device-enter" style={{ transformStyle: "preserve-3d", animationDelay: "0.7s" }}>
+      <div className="hero-device-enter" style={{ transformStyle: "preserve-3d", animationDelay: "0.45s", animationDuration: "1.25s" }}>
         {/* constant gentle sway so the device never feels frozen */}
         <div className="hero-sway">
           {/* tablet: width is capped on desktop but stays inside small screens */}
           <div className="relative mx-auto w-fit max-w-full rounded-[30px] bg-[#171322] p-[8px] shadow-[0_40px_100px_rgba(42,29,94,0.28),inset_0_1px_1px_rgba(255,255,255,0.15)] sm:rounded-[44px] sm:p-[12px]">
             {/* camera dot */}
             <span className="absolute left-1/2 top-[3px] z-10 h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#2E2845] ring-1 ring-[#0a0812]" />
-            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),688px)] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
+            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),668px)] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
               <HeroEditorMockup scene={HERO_SCENES[sceneIdx].id} sceneT={sceneT} />
             </div>
           </div>
@@ -75,7 +75,7 @@ export function HeroMockup() {
 
       {/* pill navigator overlapping the tablet's bottom edge — enters after the device settles */}
       <div className="absolute -bottom-6 left-1/2 -translate-x-1/2">
-        <div className="hero-fade-up flex items-center rounded-full bg-white p-1.5 shadow-[0_16px_48px_rgba(42,29,94,0.22)] ring-1 ring-line" style={{ animationDelay: "2.55s" }}>
+        <div className="hero-fade-up flex items-center rounded-full bg-white p-1.5 shadow-[0_16px_48px_rgba(42,29,94,0.22)] ring-1 ring-line" style={{ animationDelay: "1.72s" }}>
           {HERO_SCENES.map((scene, i) => (
             <button
               key={scene.id}
