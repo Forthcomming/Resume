@@ -9,7 +9,7 @@ export function HeroSection() {
       {/* cinema-black opening veil: fragments converge on black, then it lifts */}
       <div
         className="hero-veil"
-        style={{ position: "absolute", inset: "-3.5rem 0 0 0" }}
+        style={{ position: "absolute", inset: "-3.5rem 0 0 0", animationDelay: "0.85s" }}
         aria-hidden="true"
       >
         <HeroBurst centerY="56vh" />
@@ -55,7 +55,7 @@ export function HeroSection() {
         </div>
 
         {/* device stage fills the rest of the first screen */}
-        <div className="mt-8 w-full flex-1 md:mt-10">
+        <div className="mt-6 w-full flex-1 md:mt-8">
           <HeroMockup />
         </div>
       </div>

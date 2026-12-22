@@ -28,7 +28,7 @@ export function HeroBurst({ centerY = "50%" }: { centerY?: string }) {
           marginTop: -thick / 2,
           background: `linear-gradient(to right, ${color}, ${color}00)`,
           ["--a" as string]: `${angle}deg`,
-          ["--r" as string]: `${dist}px`,
+          ["--r" as string]: `min(${dist}px, 54vw)`,
           ["--dur" as string]: `${dur}s`,
           ["--dl" as string]: `${dl}s`,
           ["--o" as string]: op,
@@ -55,7 +55,7 @@ export function HeroBurst({ centerY = "50%" }: { centerY?: string }) {
           marginLeft: -17,
           marginTop: -22,
           ["--a" as string]: `${angle}deg`,
-          ["--r" as string]: `${dist}px`,
+          ["--r" as string]: `min(${dist}px, 54vw)`,
           ["--sp" as string]: `${spin}deg`,
           ["--dur" as string]: `${dur}s`,
           ["--dl" as string]: `${dl}s`,
@@ -74,7 +74,10 @@ export function HeroBurst({ centerY = "50%" }: { centerY?: string }) {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20" aria-hidden="true">
-      <span className="hero-flash" style={{ opacity: 0, top: centerY }} />
+      <span
+        className="hero-flash"
+        style={{ opacity: 0, top: centerY, width: "min(560px, 110vw)", height: "min(560px, 110vw)" }}
+      />
       {streaks}
       {frags}
     </div>

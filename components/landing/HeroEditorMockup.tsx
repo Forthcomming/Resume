@@ -275,6 +275,65 @@ function ResumePreview({ inserted, operationActive, campusHidden }: { inserted: 
   );
 }
 
+type CursorPose = {
+  x: number;
+  y: number;
+  click: boolean;
+  visible: boolean;
+};
+
+function cursorPose(scene: HeroSceneId, sceneT: number): CursorPose {
+  if (scene === "pick") {
+    if (sceneT < 1) return { x: 62, y: 54, click: false, visible: false };
+    if (sceneT === 1) return { x: 14, y: 78, click: false, visible: true };
+    if (sceneT === 2) return { x: 14, y: 78, click: true, visible: true };
+    if (sceneT === 3) return { x: 17, y: 88, click: false, visible: true };
+    if (sceneT === 4) return { x: 17, y: 88, click: true, visible: true };
+    return { x: 27, y: 68, click: false, visible: false };
+  }
+
+  if (scene === "phrasing") {
+    if (sceneT === 0) return { x: 31, y: 65, click: false, visible: true };
+    if (sceneT === 1) return { x: 31, y: 65, click: true, visible: true };
+    if (sceneT === 2) return { x: 54, y: 43, click: false, visible: true };
+    if (sceneT === 3) return { x: 54, y: 43, click: true, visible: true };
+    return { x: 58, y: 52, click: false, visible: false };
+  }
+
+  if (sceneT === 0) return { x: 39, y: 72, click: false, visible: true };
+  if (sceneT === 1) return { x: 39, y: 72, click: true, visible: true };
+  if (sceneT < 4) return { x: 90.5, y: 6, click: false, visible: true };
+  if (sceneT === 4) return { x: 90.5, y: 6, click: true, visible: true };
+  return { x: 90.5, y: 11, click: false, visible: false };
+}
+
+function DemoCursor({ scene, sceneT }: { scene: HeroSceneId; sceneT: number }) {
+  const pose = cursorPose(scene, sceneT);
+  return (
+    <div
+      aria-hidden="true"
+      className={clsx(
+        "pointer-events-none absolute z-50 h-0 w-0 transition-[left,top,opacity] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+        pose.visible ? "opacity-100" : "opacity-0"
+      )}
+      style={{ left: `${pose.x}%`, top: `${pose.y}%` }}
+    >
+      <span
+        className={clsx(
+          "absolute left-0 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-signal/60 bg-signal/25",
+          pose.click ? "animate-ping" : "opacity-0"
+        )}
+      />
+      <span
+        className={clsx(
+          "absolute left-0 top-0 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-signal shadow-[0_3px_12px_rgba(42,29,94,0.32)] transition-transform duration-150",
+          pose.click && "scale-75"
+        )}
+      />
+    </div>
+  );
+}
+
 function EditorToast({ scene, visible }: { scene: HeroSceneId; visible: boolean }) {
   const sceneInfo = HERO_SCENES.find((item) => item.id === scene)!;
   return (
@@ -360,6 +419,7 @@ export function HeroEditorMockup({ scene, sceneT }: { scene: HeroSceneId; sceneT
         <ResumePreview inserted={inserted} operationActive={operationActive} campusHidden={campusHidden} />
       </div>
       <EditorToast scene={scene} visible={toastVisible} />
+      <DemoCursor scene={scene} sceneT={sceneT} />
     </div>
   );
 }

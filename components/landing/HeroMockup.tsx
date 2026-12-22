@@ -14,12 +14,35 @@ const SCENE_TICKS = 9; // 4.5s per scene
 export function HeroMockup() {
   const [t, setT] = useState(0);
   const reduced = useRef(false);
+  const inView = useRef(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView.current = entry.isIntersecting;
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced.current) return;
-    const iv = setInterval(() => setT((x) => x + 1), TICK);
-    return () => clearInterval(iv);
+    let iv: ReturnType<typeof setInterval> | undefined;
+    const start = window.setTimeout(() => {
+      iv = setInterval(() => {
+        if (!document.hidden && inView.current) setT((x) => x + 1);
+      }, TICK);
+    }, 2650);
+    return () => {
+      window.clearTimeout(start);
+      if (iv) clearInterval(iv);
+    };
   }, []);
 
   const sceneIdx = Math.floor(t / SCENE_TICKS) % HERO_SCENES.length;
@@ -34,26 +57,17 @@ export function HeroMockup() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[792px] [perspective:1800px]">
+    <div ref={rootRef} className="relative mx-auto w-full max-w-[720px] [perspective:1800px]">
       {/* entrance sweep: device rotates in from a tilted 3D pose, once */}
-      <div className="hero-device-enter" style={{ transformStyle: "preserve-3d" }}>
+      <div className="hero-device-enter" style={{ transformStyle: "preserve-3d", animationDelay: "0.7s" }}>
         {/* constant gentle sway so the device never feels frozen */}
         <div className="hero-sway">
           {/* tablet: width is capped on desktop but stays inside small screens */}
           <div className="relative mx-auto w-fit max-w-full rounded-[30px] bg-[#171322] p-[8px] shadow-[0_40px_100px_rgba(42,29,94,0.28),inset_0_1px_1px_rgba(255,255,255,0.15)] sm:rounded-[44px] sm:p-[12px]">
             {/* camera dot */}
             <span className="absolute left-1/2 top-[3px] z-10 h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#2E2845] ring-1 ring-[#0a0812]" />
-            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),768px)] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
-              {HERO_SCENES.map((scene, i) => (
-                <div
-                  key={scene.id}
-                  className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    i === sceneIdx ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"
-                  }`}
-                >
-                  <HeroEditorMockup scene={scene.id} sceneT={i === sceneIdx ? sceneT : 0} />
-                </div>
-              ))}
+            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),688px)] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
+              <HeroEditorMockup scene={HERO_SCENES[sceneIdx].id} sceneT={sceneT} />
             </div>
           </div>
         </div>
