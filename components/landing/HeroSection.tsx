@@ -3,9 +3,32 @@ import { HeroMockup } from "./HeroMockup";
 import { HeroBurst } from "./HeroBurst";
 import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
+const HERO_INTRO_STORAGE_KEY = "resumekit:hero-intro-played";
+
+const HERO_INTRO_SCRIPT = `(() => {
+  try {
+    const key = ${JSON.stringify(HERO_INTRO_STORAGE_KEY)};
+    if (window.sessionStorage.getItem(key)) {
+      document.documentElement.classList.add("hero-intro-played");
+    } else {
+      window.sessionStorage.setItem(key, "1");
+    }
+  } catch {}
+})();`;
+
+const HERO_INTRO_SKIP_CSS = `
+html.hero-intro-played .hero-veil { display: none !important; }
+html.hero-intro-played .hero-word,
+html.hero-intro-played .hero-fade-up,
+html.hero-intro-played .hero-device-enter { animation-delay: 0s !important; }
+html.hero-intro-played .hero-sway { animation-delay: 0.8s !important; }
+`;
+
 export function HeroSection() {
   return (
     <section className="relative flex min-h-screen flex-col px-6 pb-20 pt-8 md:pt-10">
+      <style dangerouslySetInnerHTML={{ __html: HERO_INTRO_SKIP_CSS }} />
+      <script dangerouslySetInnerHTML={{ __html: HERO_INTRO_SCRIPT }} />
       {/* cinema-black opening veil: fragments converge on black, then it lifts */}
       <div
         className="hero-veil"
