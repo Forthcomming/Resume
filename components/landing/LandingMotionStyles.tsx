@@ -1,6 +1,4 @@
-export function LandingMotionStyles() {
-  return (
-    <style>{`
+const LANDING_MOTION_CSS = `
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal="left"] { transform: translateX(-24px); }
   [data-reveal="right"] { transform: translateX(24px); }
@@ -129,6 +127,8 @@ export function LandingMotionStyles() {
     68%, 100% { opacity: 1; transform: scaleX(1); }
   }
 }
-`}</style>
-  );
+`;
+
+export function LandingMotionStyles() {
+  return <style dangerouslySetInnerHTML={{ __html: LANDING_MOTION_CSS }} />;
 }
