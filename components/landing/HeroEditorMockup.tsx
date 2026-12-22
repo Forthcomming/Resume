@@ -373,7 +373,7 @@ export function HeroEditorMockup({ scene, sceneT }: { scene: HeroSceneId; sceneT
         <aside className="relative flex w-[52%] min-w-0 flex-col gap-1 border-r border-line bg-[#FBFAFE] p-1 sm:w-[46%] sm:gap-2 sm:p-2.5">
           <p className="hidden items-start gap-1 rounded-lg bg-signal-soft px-2 py-1.5 text-[8.5px] leading-relaxed text-ink-soft md:flex">
             <Info size={10} className="mt-px shrink-0 text-signal" />
-            编辑内容自动保存，右侧预览就是最终导出的 PDF 效果。
+            自动保存 · 右侧实时预览 PDF
           </p>
           <CollapsedRow icon={User} label="基本信息" meta="已填写" />
           <CollapsedRow icon={Sparkles} label="个人优势" meta="2 种写法" className="hidden sm:flex" />

@@ -17,9 +17,6 @@ export function FinalCTASection() {
           <h2 className="mx-auto max-w-xl text-[24px] font-bold leading-snug tracking-tight text-white md:text-[32px]">
             好句子，不该用完就被埋进文件里。
           </h2>
-          <p className="mx-auto mt-4 max-w-md text-[14px] leading-relaxed text-[#B8AEF0]">
-            把经历和写法收在一处。下次投递，挑出来，微调，导出。
-          </p>
           <EnterSystemButton className="group mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-signal px-7 text-[15px] font-medium text-white shadow-[0_8px_28px_rgba(124,92,252,0.5)] transition-all hover:-translate-y-0.5 hover:bg-signal-deep active:translate-y-0 active:scale-[0.98]">
             开始整理我的经历
             <ArrowRight size={16} strokeWidth={2.2} className="transition-transform duration-300 group-hover:translate-x-1" />

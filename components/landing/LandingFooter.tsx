@@ -17,7 +17,7 @@ export function LandingFooter() {
               </span>
             </Link>
             <p className="mt-4 text-[13px] leading-relaxed text-slate-400">
-              模块化简历工具 — 一份经历库，多种写法，为每个岗位定向组合。
+              校招简历工具 — 一段经历，多种写法，按岗位挑选。
             </p>
           </div>
 

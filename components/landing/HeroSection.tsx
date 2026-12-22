@@ -26,7 +26,7 @@ html.hero-intro-played .hero-sway { animation-delay: 0.8s !important; }
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-screen flex-col px-6 pb-20 pt-8 md:pt-6">
+    <section className="relative flex min-h-[calc(100vh-3.5rem)] flex-col px-6 py-8 md:py-6">
       <style dangerouslySetInnerHTML={{ __html: HERO_INTRO_SKIP_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: HERO_INTRO_SCRIPT }} />
       {/* cinema-black opening veil: fragments converge on black, then it lifts */}
@@ -38,7 +38,7 @@ export function HeroSection() {
         <HeroBurst centerY="56vh" />
       </div>
 
-      <div className="mx-auto flex w-full max-w-content flex-1 flex-col items-center">
+      <div className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center">
         {/* headline block, centered like Superpower — copy enters after the device */}
         <div className="flex flex-col items-center text-center">
           <p className="hero-fade-up inline-flex items-center gap-2 rounded-full bg-signal-soft px-3.5 py-1.5 text-[12px] font-medium text-signal-ink" style={{ animationDelay: "1.0s" }}>
@@ -55,8 +55,6 @@ export function HeroSection() {
           </h1>
           <p className="hero-fade-up mt-3 max-w-xl text-[15px] leading-relaxed text-landing-muted md:text-[16px]" style={{ animationDelay: "1.66s" }}>
             里面最可惜的，是那些磨了半天、却只用了一次的句子。
-            <br className="hidden md:block" />
-            ResumeKit 把每段经历和它的不同写法收在一处。
             <br className="hidden md:block" />
             写一次，留几种，投递时挑着用。
           </p>
@@ -78,7 +76,7 @@ export function HeroSection() {
         </div>
 
         {/* device stage fills the rest of the first screen */}
-        <div className="mt-6 w-full flex-1 md:mt-6">
+        <div className="mt-6 w-full pb-6 md:mt-6">
           <HeroMockup />
         </div>
       </div>

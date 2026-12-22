@@ -31,11 +31,8 @@ export function FeaturesSection() {
       <div className="mx-auto max-w-content">
         <div className="mx-auto max-w-2xl text-center">
           <h2 data-reveal className="text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-            省下来的，不只是时间。
+            重复的部分，只做一次。
           </h2>
-          <p data-reveal className="mt-4 text-[15px] leading-relaxed text-landing-muted">
-            真正耗人的不是复制粘贴，而是每次投递前都要重新组织一遍表达。
-          </p>
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-5 md:grid-rows-2">
@@ -51,9 +48,6 @@ export function FeaturesSection() {
               <div className="flex items-center justify-between gap-4">
                 <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${ACCENT_STYLES[primary.accent]}`}>
                   <PrimaryIcon size={20} strokeWidth={2.2} />
-                </span>
-                <span className="rounded-full border border-signal/15 bg-white/80 px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-signal">
-                  核心机制
                 </span>
               </div>
               <h3 className="mt-6 text-[22px] font-bold tracking-tight text-landing-ink md:text-[26px]">

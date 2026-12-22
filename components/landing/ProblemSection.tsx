@@ -11,9 +11,6 @@ export function ProblemSection() {
         <h2 data-reveal className="mt-3 text-center text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
           这些改简历的瞬间，你可能也遇到过。
         </h2>
-        <p data-reveal className="mt-3 text-center text-[14px] leading-relaxed text-landing-muted md:text-[15px]">
-          从公开求职社区的常见讨论里，挑出三个最典型的问题。
-        </p>
 
         <div className="mx-auto mt-10 max-w-5xl space-y-4 md:mt-12 md:space-y-5">
           {PAIN_SOLUTIONS.map((item, i) => (
@@ -97,9 +94,6 @@ export function ProblemSection() {
           ))}
         </div>
 
-        <p data-reveal className="mx-auto mt-10 max-w-2xl text-center text-[15px] leading-relaxed text-landing-muted md:mt-12 md:text-[17px]">
-          问题不在你不够细心，而在文件装不下“一段经历的多种用法”。
-        </p>
       </div>
     </section>
   );
