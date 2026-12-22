@@ -33,7 +33,7 @@ export function InsightSection() {
                   <span
                     key={p}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                      i === 0 ? "bg-signal text-white" : "bg-white/10 text-[#B8AEF0]"
+                      i === 0 ? "rk-insight-chip-active bg-signal text-white" : "bg-white/10 text-[#B8AEF0]"
                     }`}
                   >
                     {p}
@@ -50,8 +50,12 @@ export function InsightSection() {
           </div>
 
           {/* arrow */}
-          <div className="flex items-center justify-center md:flex-col">
-            <span className="flex h-10 w-10 rotate-90 items-center justify-center rounded-full bg-signal text-white shadow-[0_8px_24px_rgba(124,92,252,0.5)] md:rotate-0">
+          <div className="relative flex h-14 w-10 items-center justify-center md:h-auto md:w-24 md:flex-col">
+            <span aria-hidden className="absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 bg-white/10 md:hidden" />
+            <span aria-hidden className="rk-insight-packet-y absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#CBBFFF] shadow-[0_0_12px_rgba(157,139,255,0.85)] md:hidden" />
+            <span aria-hidden className="absolute left-0 right-0 top-1/2 hidden h-px -translate-y-1/2 bg-white/10 md:block" />
+            <span aria-hidden className="rk-insight-packet-x absolute left-0 top-[calc(50%-3px)] hidden h-1.5 w-1.5 rounded-full bg-[#CBBFFF] shadow-[0_0_12px_rgba(157,139,255,0.85)] md:block" />
+            <span className="relative z-10 flex h-10 w-10 rotate-90 items-center justify-center rounded-full bg-signal text-white shadow-[0_8px_24px_rgba(124,92,252,0.5)] md:rotate-0">
               <ArrowRight size={17} strokeWidth={2.5} />
             </span>
           </div>
@@ -59,8 +63,13 @@ export function InsightSection() {
           {/* assembly side */}
           <div className="flex-1 space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">每份简历 · 只负责挑选</p>
-            {RESUMES.map((r) => (
-              <div key={r.name} className="flex items-center justify-between rounded-xl bg-white/[0.06] px-4 py-3.5 ring-1 ring-white/10">
+            {RESUMES.map((r, index) => (
+              <div
+                key={r.name}
+                className={`flex items-center justify-between rounded-xl bg-white/[0.06] px-4 py-3.5 ring-1 ring-white/10 ${
+                  index === 0 ? "rk-insight-row-target" : ""
+                }`}
+              >
                 <div>
                   <p className="text-[13px] font-semibold text-white">{r.name}</p>
                   <p className="mt-0.5 text-[10.5px] text-[#8f86b8]">

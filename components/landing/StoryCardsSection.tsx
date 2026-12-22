@@ -23,7 +23,7 @@ function StoryCard({
   className?: string;
 }) {
   return (
-    <article className={`glass-panel flex flex-col rounded-landing p-5 md:p-5 ${className}`}>
+    <article className={`glass-panel flex flex-col rounded-landing p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-landing-lg md:p-5 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <span
           className={`inline-flex w-fit rounded-full px-2.5 py-1 text-[12px] font-medium ${TAG_STYLE[card.accent]}`}
@@ -84,8 +84,11 @@ export function StoryCardsSection() {
           左右滑动，对比三种写法
         </p>
 
-        <div data-reveal className="mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-4 shadow-landing backdrop-blur-sm md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-4">
-          <aside className="flex flex-col rounded-[22px] border border-signal/10 bg-gradient-to-br from-signal-soft via-white to-white p-5">
+        <div className="mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-4 shadow-landing backdrop-blur-sm md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-4">
+          <aside
+            data-reveal="left"
+            className="flex flex-col rounded-[22px] border border-signal/10 bg-gradient-to-br from-signal-soft via-white to-white p-5"
+          >
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-signal">
               事实基础不变
             </p>
@@ -109,8 +112,14 @@ export function StoryCardsSection() {
           </aside>
 
           <div className="grid gap-4 md:grid-cols-3">
-            {STORY_CARDS.map((card) => (
-              <StoryCard key={card.role} card={card} className="bg-white" />
+            {STORY_CARDS.map((card, i) => (
+              <div
+                key={card.role}
+                data-reveal="zoom"
+                style={{ transitionDelay: `${160 + i * 110}ms` }}
+              >
+                <StoryCard card={card} className="h-full bg-white" />
+              </div>
             ))}
           </div>
         </div>

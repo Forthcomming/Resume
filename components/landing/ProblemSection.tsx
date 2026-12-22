@@ -17,12 +17,12 @@ export function ProblemSection() {
 
         <div className="mx-auto mt-10 max-w-5xl space-y-4 md:mt-12 md:space-y-5">
           {PAIN_SOLUTIONS.map((item, i) => (
-            <article
-              key={item.pain}
-              data-reveal
-              style={{ transitionDelay: `${i * 110}ms` }}
-            >
-              <div className="rounded-[22px] border border-white/80 bg-white p-5 shadow-landing md:hidden">
+            <article key={item.pain}>
+              <div
+                data-reveal
+                style={{ transitionDelay: `${i * 110}ms` }}
+                className="rounded-[22px] border border-white/80 bg-white p-5 shadow-landing md:hidden"
+              >
                 <div className="flex gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-red-50 text-red-400">
                     <Quote size={15} strokeWidth={2.2} />
@@ -53,7 +53,11 @@ export function ProblemSection() {
               </div>
 
               <div className="hidden gap-3 md:grid md:grid-cols-[minmax(0,0.92fr)_3.5rem_minmax(0,1.08fr)] md:items-center">
-                <div className="rounded-[18px] border border-line bg-white/60 p-6">
+                <div
+                  data-reveal="left"
+                  style={{ transitionDelay: `${i * 90}ms` }}
+                  className="rounded-[18px] border border-line bg-white/60 p-6"
+                >
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-red-50 text-red-400">
                     <Quote size={15} strokeWidth={2.2} />
                   </span>
@@ -62,13 +66,21 @@ export function ProblemSection() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-center">
+                <div
+                  data-reveal="zoom"
+                  style={{ transitionDelay: `${i * 90 + 120}ms` }}
+                  className="flex items-center justify-center"
+                >
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-signal text-white shadow-[0_8px_22px_rgba(124,92,252,0.38)]">
                     <ArrowRight size={16} strokeWidth={2.5} />
                   </span>
                 </div>
 
-                <div className="rounded-[18px] border border-white/80 bg-white p-6 shadow-landing">
+                <div
+                  data-reveal="right"
+                  style={{ transitionDelay: `${i * 90 + 180}ms` }}
+                  className="rounded-[18px] border border-white/80 bg-white p-6 shadow-landing"
+                >
                   <span className="inline-flex items-center gap-1 rounded-full bg-signal/10 px-2.5 py-1 text-[11px] font-semibold text-signal">
                     <CheckCircle2 size={12} strokeWidth={2.4} />
                     ResumeKit 解法
