@@ -7,8 +7,12 @@ export function HeroSection() {
   return (
     <section className="relative flex min-h-screen flex-col px-6 pb-20 pt-8 md:pt-10">
       {/* cinema-black opening veil: fragments converge on black, then it lifts */}
-      <div className="hero-veil" aria-hidden="true">
-        <HeroBurst centerY="56%" />
+      <div
+        className="hero-veil"
+        style={{ position: "absolute", inset: "-3.5rem 0 0 0" }}
+        aria-hidden="true"
+      >
+        <HeroBurst centerY="56vh" />
       </div>
 
       <div className="mx-auto flex w-full max-w-content flex-1 flex-col items-center">
