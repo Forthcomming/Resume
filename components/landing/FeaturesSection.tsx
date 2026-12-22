@@ -31,7 +31,7 @@ export function FeaturesSection() {
       <div className="mx-auto max-w-content">
         <div className="mx-auto max-w-2xl text-center">
           <h2 data-reveal className="text-[28px] font-bold tracking-tight text-landing-ink md:text-[36px]">
-            省下来的，不只是时间。
+            重复的部分，只做一次。
           </h2>
         </div>
 

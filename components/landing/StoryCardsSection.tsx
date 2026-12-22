@@ -87,7 +87,7 @@ export function StoryCardsSection() {
         <div className="mt-12 hidden rounded-[30px] border border-white/80 bg-white/65 p-4 shadow-landing backdrop-blur-sm md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-4">
           <aside
             data-reveal="left"
-            className="flex flex-col rounded-[22px] border border-signal/10 bg-gradient-to-br from-signal-soft via-white to-white p-5"
+            className="flex flex-col self-center rounded-[22px] border border-signal/10 bg-gradient-to-br from-signal-soft via-white to-white p-5"
           >
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-signal">
               事实基础不变

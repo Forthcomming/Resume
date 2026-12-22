@@ -12,7 +12,7 @@ export function InsightSection() {
     <section className="px-6 py-12 md:py-20">
       <div data-reveal className="mx-auto max-w-content rounded-[28px] bg-landing-dark px-8 py-10 shadow-[0_32px_80px_rgba(42,29,94,0.3)] md:px-14 md:py-16">
         <p className="text-center text-[12px] font-semibold uppercase tracking-[0.2em] text-[#B8AEF0]">
-          洞察
+          核心区别
         </p>
         <h2 className="mx-auto mt-3 max-w-2xl text-center text-[26px] font-bold leading-snug tracking-tight text-white md:text-[34px]">
           简历可以有很多份，经历只该有一份。
