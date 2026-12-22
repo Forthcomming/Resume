@@ -6,6 +6,7 @@ import { Check, Copy, Layers, Pencil, Plus, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import type { SectionSubVersion } from "@/lib/resume/versions";
 import { PHRASING_HELP } from "./Phrasing";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 interface SectionVersionModalProps {
   open: boolean;
@@ -16,7 +17,7 @@ interface SectionVersionModalProps {
   onCreateSubVersion: (name: string) => void;
   onRenameSubVersion: (versionId: string, name: string) => void;
   onDuplicateSubVersion: (versionId: string) => void;
-  onDeleteSubVersion: (versionId: string) => void;
+  onDeleteSubVersion: (versionId: string) => string | null | void;
   /** Explains why a phrasing cannot be deleted (e.g. other resumes use it). */
   deleteBlockedReason?: (version: SectionSubVersion) => string | null;
   /** Other resumes currently using each phrasing; powers the 共用 badge and rename warning. */
@@ -42,6 +43,14 @@ export function SectionVersionModal({
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone?: "primary" | "danger";
+    action: () => void;
+  } | null>(null);
+  const [notice, setNotice] = useState<{ title: string; description: string } | null>(null);
 
   useEffect(() => setMounted(true), []);
 
@@ -59,6 +68,13 @@ export function SectionVersionModal({
     };
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) {
+      setConfirmation(null);
+      setNotice(null);
+    }
+  }, [open]);
+
   const handleCreate = () => {
     const name = newName.trim();
     if (!name) return;
@@ -72,21 +88,25 @@ export function SectionVersionModal({
       setEditName("");
       return;
     }
+
+    const finishRename = () => {
+      onRenameSubVersion(editingId, editName.trim());
+      setEditingId(null);
+      setEditName("");
+    };
+
     const sharedWith = usageOf?.(editingId) ?? [];
     if (sharedWith.length > 0) {
       const names = sharedWith.map(({ title }) => `「${title}」`).join("、");
-      const ok = window.confirm(
-        `这个写法正被${names}共用，新名称会同步到这些简历。确定重命名吗？`
-      );
-      if (!ok) {
-        setEditingId(null);
-        setEditName("");
-        return;
-      }
+      setConfirmation({
+        title: "重命名共用写法？",
+        description: `这个写法正被${names}共用，新名称会同步到这些简历。`,
+        confirmLabel: "重命名",
+        action: finishRename,
+      });
+      return;
     }
-    onRenameSubVersion(editingId, editName.trim());
-    setEditingId(null);
-    setEditName("");
+    finishRename();
   };
 
   const handleDelete = (version: SectionSubVersion) => {
@@ -95,18 +115,25 @@ export function SectionVersionModal({
       ? "当前简历正在使用这个写法，请先切换到其他写法再删除。"
       : deleteBlockedReason?.(version);
     if (blocked) {
-      window.alert(blocked);
+      setNotice({ title: "无法删除写法", description: blocked });
       return;
     }
-    const ok = window.confirm(
-      `确定删除写法「${version.name}」？删除后无法恢复。`
-    );
-    if (!ok) return;
-    if (editingId === version.id) {
-      setEditingId(null);
-      setEditName("");
-    }
-    onDeleteSubVersion(version.id);
+    setConfirmation({
+      title: "删除写法？",
+      description: `确定删除写法「${version.name}」？删除后无法恢复。`,
+      confirmLabel: "删除",
+      tone: "danger",
+      action: () => {
+        if (editingId === version.id) {
+          setEditingId(null);
+          setEditName("");
+        }
+        const result = onDeleteSubVersion(version.id);
+        if (typeof result === "string" && result) {
+          setNotice({ title: "无法删除写法", description: result });
+        }
+      },
+    });
   };
 
   const canDelete = versions.length > 1;
@@ -285,6 +312,26 @@ export function SectionVersionModal({
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmation !== null}
+        title={confirmation?.title ?? ""}
+        description={confirmation?.description}
+        confirmLabel={confirmation?.confirmLabel ?? "确定"}
+        tone={confirmation?.tone ?? "primary"}
+        onConfirm={() => {
+          const action = confirmation?.action;
+          setConfirmation(null);
+          action?.();
+        }}
+        onClose={() => setConfirmation(null)}
+      />
+      <ConfirmDialog
+        open={notice !== null}
+        title={notice?.title ?? ""}
+        description={notice?.description}
+        cancelLabel="知道了"
+        onClose={() => setNotice(null)}
+      />
     </div>,
     document.body
   );

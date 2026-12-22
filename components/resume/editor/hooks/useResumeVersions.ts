@@ -47,7 +47,10 @@ export interface UseResumeVersionsResult {
   createVersion: (sectionId: SectionId, name: string) => void;
   renameVersion: (sectionId: SectionId, versionId: string, name: string) => void;
   duplicateVersion: (sectionId: SectionId, versionId: string) => void;
-  deleteVersion: (sectionId: SectionId, versionId: string) => void;
+  deleteVersion: (
+    sectionId: SectionId,
+    versionId: string
+  ) => { ok: true } | { ok: false; reason: string };
   moveSection: (sectionId: SectionId, direction: -1 | 1) => void;
   updateSectionTitle: (sectionId: SectionId, title: string) => void;
   updateDateDisplayFormat: (format: DateDisplayFormat) => void;
@@ -133,20 +136,22 @@ export function useResumeVersions(
   );
   const deleteVersion = useCallback(
     (sectionId: SectionId, versionId: string) => {
-      if (!store) return;
+      if (!store) return { ok: false as const, reason: "简历还在加载中，请稍后再试" };
       if (store.sections[sectionId].activeVersionId === versionId) {
-        window.alert("当前简历正在使用这个写法，请先切换到其他写法再删除");
-        return;
+        return { ok: false as const, reason: "当前简历正在使用这个写法，请先切换到其他写法再删除" };
       }
       try {
         deleteLocalSharedSectionVersion(sectionId, versionId, store);
       } catch (err) {
-        window.alert(err instanceof Error ? err.message : "无法删除该写法");
-        return;
+        return {
+          ok: false as const,
+          reason: err instanceof Error ? err.message : "无法删除该写法",
+        };
       }
       setStore((previous) =>
         previous ? deleteSectionSubVersion(previous, sectionId, versionId) : previous
       );
+      return { ok: true as const };
     },
     [store, setStore]
   );

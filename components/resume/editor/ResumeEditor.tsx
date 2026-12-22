@@ -5,15 +5,14 @@ import { flushSync } from "react-dom";
 import { Info, Undo2, X } from "lucide-react";
 import { EditorTopBar } from "./EditorTopBar";
 import { ModularExperienceSection } from "./ModularExperienceSection";
-import { confirmUnlink } from "./Phrasing";
 import { ResumePreview } from "./ResumePreview";
 import { SectionEditorCard } from "./SectionEditorCard";
 import { usePhrasingUsage } from "./hooks/usePhrasingUsage";
+import { useUnlinkPhrasingConfirmation } from "./hooks/useUnlinkPhrasingConfirmation";
 import { useResumePersistence } from "./hooks/useResumePersistence";
 import { useResumeVersions } from "./hooks/useResumeVersions";
 import { PHRASING_SECTION_IDS, collapsedSectionSummary, getEditorSectionsInOrder } from "./sections";
 import type { ResumeContent } from "@/lib/resume/content";
-import { unlinkedPhrasingName } from "@/lib/resume/phrasing-usage";
 import type { SharedSectionLibrary } from "@/lib/resume/shared-library";
 import {
   DEFAULT_SECTION_LABELS,
@@ -52,6 +51,10 @@ export function ResumeEditor({
   });
   const versions = useResumeVersions(persistence.store, persistence.setStore);
   const { usedElsewhere, refreshUsage, freshUsageOf } = usePhrasingUsage(id);
+  const { requestUnlink, unlinkDialog } = useUnlinkPhrasingConfirmation(
+    freshUsageOf,
+    persistence.resumeTitle
+  );
   const orderedSections = useMemo(
     () => getEditorSectionsInOrder(versions.sectionOrder),
     [versions.sectionOrder]
@@ -207,19 +210,24 @@ export function ResumeEditor({
                   usageOf={usageOf}
                   refreshUsage={refreshUsage}
                   onUnlink={() => {
-                    void (async () => {
-                      const freshUsedBy = await freshUsageOf({ sectionId: flatId, versionId: activeId });
-                      if (freshUsedBy.length === 0) return;
-                      const name = unlinkedPhrasingName(activeName, persistence.resumeTitle, sectionVersions.map((version) => version.name));
-                      if (!confirmUnlink(name, freshUsedBy)) return;
-                      versions.updateStore((value) => duplicateSectionSubVersion(value, flatId, activeId, name));
-                      announceSwitch(`已取消共用，当前简历改用「${name}」`, switchBack(activeId));
-                    })();
+                    requestUnlink({
+                      target: { sectionId: flatId, versionId: activeId },
+                      activeName,
+                      existingNames: sectionVersions.map((version) => version.name),
+                      initialUsedBy: usedBy,
+                      onConfirm: (name) => {
+                        versions.updateStore((value) => duplicateSectionSubVersion(value, flatId, activeId, name));
+                        announceSwitch(`已取消共用，当前简历改用「${name}」`, switchBack(activeId));
+                      },
+                    });
                   }}
                   onCreateSubVersion={(name) => versions.createVersion(flatId, name)}
                   onRenameSubVersion={(versionId, name) => versions.renameVersion(flatId, versionId, name)}
                   onDuplicateSubVersion={(versionId) => versions.duplicateVersion(flatId, versionId)}
-                  onDeleteSubVersion={(versionId) => versions.deleteVersion(flatId, versionId)}
+                  onDeleteSubVersion={(versionId) => {
+                    const result = versions.deleteVersion(flatId, versionId);
+                    return result.ok ? null : result.reason;
+                  }}
                   deleteBlockedReason={(version) => {
                     const users = usageOf(version.id);
                     return users.length ? `「${version.name}」正被${users.map(({ title: name }) => `「${name}」`).join("、")}使用，不能删除。请先在那些简历切换到其他写法。` : null;
@@ -262,6 +270,7 @@ export function ResumeEditor({
           />
         </div>
       </div>
+      {unlinkDialog}
     </div>
   );
 }

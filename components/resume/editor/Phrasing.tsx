@@ -177,15 +177,3 @@ export function PhrasingSharedNotice({
     </div>
   );
 }
-
-export function confirmUnlink(newName: string, usedBy: { title: string }[]): boolean {
-  return window.confirm(
-    `取消共用后，当前简历改用新写法「${newName}」，之后的修改不会影响${usedBy.map(({ title }) => `「${title}」`).join("、")}。\n原写法仍保留，可随时切回。`
-  );
-}
-
-export function blockDeleteIfUsed(name: string, usedBy: { title: string }[]): boolean {
-  if (usedBy.length === 0) return false;
-  window.alert(`「${name}」正被${usedBy.map(({ title }) => `「${title}」`).join("、")}使用，不能删除。请先在那些简历切换到其他写法。`);
-  return true;
-}

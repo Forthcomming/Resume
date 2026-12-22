@@ -33,7 +33,7 @@ interface SectionEditorCardProps {
   onCreateSubVersion: (name: string) => void;
   onRenameSubVersion: (versionId: string, name: string) => void;
   onDuplicateSubVersion: (versionId: string) => void;
-  onDeleteSubVersion: (versionId: string) => void;
+  onDeleteSubVersion: (versionId: string) => string | null | void;
   deleteBlockedReason: (version: SectionSubVersion) => string | null;
   dateDisplayFormat?: DateDisplayFormat;
   onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
