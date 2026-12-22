@@ -66,7 +66,7 @@ export function HeroMockup() {
           <div className="relative mx-auto w-fit max-w-full rounded-[30px] bg-[#171322] p-[8px] shadow-[0_40px_100px_rgba(42,29,94,0.28),inset_0_1px_1px_rgba(255,255,255,0.15)] sm:rounded-[44px] sm:p-[12px]">
             {/* camera dot */}
             <span className="absolute left-1/2 top-[3px] z-10 h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#2E2845] ring-1 ring-[#0a0812]" />
-            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),668px)] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
+            <div className="relative aspect-[4/3] w-[min(calc(100vw_-_68px),668px,max(430px,calc(115vh_-_364px)))] overflow-hidden rounded-[22px] bg-[#F4F2FB] sm:aspect-[16/10] sm:rounded-[32px]">
               <HeroEditorMockup scene={HERO_SCENES[sceneIdx].id} sceneT={sceneT} />
             </div>
           </div>

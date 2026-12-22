@@ -5,7 +5,7 @@ import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-screen flex-col px-6 pb-20 pt-8 md:pt-6">
+    <section className="relative flex min-h-[calc(100vh-3.5rem)] flex-col px-6 py-8 md:py-6">
       {/* cinema-black opening veil: fragments converge on black, then it lifts */}
       <div
         className="hero-veil"
@@ -15,7 +15,7 @@ export function HeroSection() {
         <HeroBurst centerY="56vh" />
       </div>
 
-      <div className="mx-auto flex w-full max-w-content flex-1 flex-col items-center">
+      <div className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center">
         {/* headline block, centered like Superpower — copy enters after the device */}
         <div className="flex flex-col items-center text-center">
           <p className="hero-fade-up inline-flex items-center gap-2 rounded-full bg-signal-soft px-3.5 py-1.5 text-[12px] font-medium text-signal-ink" style={{ animationDelay: "1.0s" }}>
@@ -53,7 +53,7 @@ export function HeroSection() {
         </div>
 
         {/* device stage fills the rest of the first screen */}
-        <div className="mt-6 w-full flex-1 md:mt-6">
+        <div className="mt-6 w-full pb-6 md:mt-6">
           <HeroMockup />
         </div>
       </div>
