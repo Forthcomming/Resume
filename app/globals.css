@@ -304,11 +304,6 @@ body {
     animation: hero-sway 7s ease-in-out 2s infinite alternate;
   }
 
-  .hero-tilt {
-    transform-style: preserve-3d;
-    will-change: transform;
-  }
-
   /* scroll-triggered entrance for landing sections */
   [data-reveal] {
     opacity: 0;
