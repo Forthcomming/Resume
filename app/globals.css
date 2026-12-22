@@ -201,15 +201,25 @@ body {
     animation: hero-veil-out 0.65s ease-in 1.05s both;
   }
 
+  /* sine ease-out sampled into keyframes: velocity decreases continuously
+     with no mid-cruise stall — per-interval easing functions "flame out"
+     at each keyframe boundary and read as a stutter. interpolation between
+     stops must be linear; the curve lives in the stop spacing */
   @keyframes hero-device-enter {
-    from {
-      opacity: 0;
+    0% {
+      opacity: 0.001;
       transform: rotateY(-38deg) rotateX(13deg) scale(1.32) translateY(-24px);
     }
-    40% { opacity: 1; }
-    56% { transform: rotateY(-17deg) rotateX(6deg) scale(1.15) translateY(-10px); }
-    78% { transform: rotateY(3.5deg) rotateX(-1deg) scale(0.997) translateY(0); }
-    to {
+    10% { opacity: 1; transform: rotateY(-32.1deg) rotateX(11deg) scale(1.27) translateY(-20.2px); }
+    20% { transform: rotateY(-26.3deg) rotateX(9deg) scale(1.22) translateY(-16.6px); }
+    30% { transform: rotateY(-20.7deg) rotateX(7.1deg) scale(1.17) translateY(-13.1px); }
+    40% { transform: rotateY(-15.7deg) rotateX(5.4deg) scale(1.13) translateY(-9.9px); }
+    50% { transform: rotateY(-11.1deg) rotateX(3.8deg) scale(1.09) translateY(-7px); }
+    60% { transform: rotateY(-7.3deg) rotateX(2.5deg) scale(1.06) translateY(-4.6px); }
+    70% { transform: rotateY(-4.1deg) rotateX(1.4deg) scale(1.03) translateY(-2.6px); }
+    80% { transform: rotateY(-1.9deg) rotateX(0.6deg) scale(1.016) translateY(-1.2px); }
+    90% { transform: rotateY(-0.5deg) rotateX(0.2deg) scale(1.004) translateY(-0.3px); }
+    100% {
       opacity: 1;
       transform: rotateY(0deg) rotateX(0deg) scale(1) translateY(0);
     }
@@ -285,7 +295,7 @@ body {
   .hero-device-enter {
     transform-style: preserve-3d;
     will-change: transform, opacity;
-    animation: hero-device-enter 1.65s cubic-bezier(0.22, 1, 0.36, 1) 0.95s both;
+    animation: hero-device-enter 1.65s linear 0.95s both;
   }
 
   .hero-sway {
