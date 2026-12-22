@@ -17,7 +17,6 @@ import {
   SCHOOL_TAG_OPTIONS,
   STUDY_TYPE_OPTIONS,
 } from "@/lib/resume/education-options";
-import type { DateDisplayFormat } from "@/lib/resume/date-display";
 import { reorderList } from "@/lib/resume/reorder";
 import {
   emptyEducationEntry,
@@ -265,15 +264,11 @@ function SummaryForm({
 function EducationForm({
   value,
   onChange,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
   bulletAIOpen,
   onToggleBulletAI,
 }: {
   value: EducationContent;
   onChange: (v: EducationContent) => void;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
   bulletAIOpen?: { entryIndex: number; bulletIndex: number } | null;
   onToggleBulletAI?: (entryIndex: number, bulletIndex: number) => void;
 }) {
@@ -347,8 +342,6 @@ function EducationForm({
                 onChange={(startDate, endDate) =>
                   update(i, { startDate, endDate })
                 }
-                dateDisplayFormat={dateDisplayFormat}
-                onDateDisplayFormatChange={onDateDisplayFormatChange}
               />
             </div>
           </div>
@@ -373,15 +366,11 @@ function EducationForm({
 function WorkExperienceForm({
   value,
   onChange,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
   bulletAIOpen,
   onToggleBulletAI,
 }: {
   value: WorkExperienceContent;
   onChange: (v: WorkExperienceContent) => void;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
   bulletAIOpen?: { entryIndex: number; bulletIndex: number } | null;
   onToggleBulletAI?: (entryIndex: number, bulletIndex: number) => void;
 }) {
@@ -444,8 +433,6 @@ function WorkExperienceForm({
                 onChange={(startDate, endDate) =>
                   update(i, { startDate, endDate })
                 }
-                dateDisplayFormat={dateDisplayFormat}
-                onDateDisplayFormatChange={onDateDisplayFormatChange}
               />
             </div>
           </div>
@@ -476,15 +463,11 @@ function WorkExperienceForm({
 function ProjectForm({
   value,
   onChange,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
   bulletAIOpen,
   onToggleBulletAI,
 }: {
   value: ProjectContent;
   onChange: (v: ProjectContent) => void;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
   bulletAIOpen?: { entryIndex: number; bulletIndex: number } | null;
   onToggleBulletAI?: (entryIndex: number, bulletIndex: number) => void;
 }) {
@@ -546,8 +529,6 @@ function ProjectForm({
                 onChange={(startDate, endDate) =>
                   update(i, { startDate, endDate })
                 }
-                dateDisplayFormat={dateDisplayFormat}
-                onDateDisplayFormatChange={onDateDisplayFormatChange}
               />
             </div>
             <div className="col-span-2">
@@ -621,16 +602,12 @@ export function SectionForm({
   sectionId,
   content,
   onChange,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
   bulletAIOpen,
   onToggleBulletAI,
 }: {
   sectionId: keyof ResumeContent;
   content: ResumeContent;
   onChange: (next: ResumeContent) => void;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
   bulletAIOpen?: { entryIndex: number; bulletIndex: number } | null;
   onToggleBulletAI?: (entryIndex: number, bulletIndex: number) => void;
 }) {
@@ -654,8 +631,6 @@ export function SectionForm({
         <WorkExperienceForm
           value={content.work}
           onChange={(v) => onChange({ ...content, work: v })}
-          dateDisplayFormat={dateDisplayFormat}
-          onDateDisplayFormatChange={onDateDisplayFormatChange}
           bulletAIOpen={bulletAIOpen}
           onToggleBulletAI={onToggleBulletAI}
         />
@@ -665,8 +640,6 @@ export function SectionForm({
         <EducationForm
           value={content.education}
           onChange={(v) => onChange({ ...content, education: v })}
-          dateDisplayFormat={dateDisplayFormat}
-          onDateDisplayFormatChange={onDateDisplayFormatChange}
           bulletAIOpen={bulletAIOpen}
           onToggleBulletAI={onToggleBulletAI}
         />
@@ -676,8 +649,6 @@ export function SectionForm({
         <ProjectForm
           value={content.project}
           onChange={(v) => onChange({ ...content, project: v })}
-          dateDisplayFormat={dateDisplayFormat}
-          onDateDisplayFormatChange={onDateDisplayFormatChange}
           bulletAIOpen={bulletAIOpen}
           onToggleBulletAI={onToggleBulletAI}
         />

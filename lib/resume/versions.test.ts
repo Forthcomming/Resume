@@ -111,6 +111,16 @@ describe("section version store migration", () => {
       parseSectionSubVersionsStore({ ...base, density: "loose" })
     ).not.toHaveProperty("density");
   });
+
+  it("drops legacy custom date display format metadata", () => {
+    const base = initSectionSubVersionsStore(content);
+    const store = sanitizeSectionSubVersionsStore({
+      ...base,
+      dateDisplayFormat: "YYYY年MM月",
+    } as typeof base);
+
+    expect(store).not.toHaveProperty("dateDisplayFormat");
+  });
 });
 
 describe("section version operations", () => {

@@ -10,11 +10,7 @@ import {
   StyleSheet,
 } from "@react-pdf/renderer";
 import type { ResumeContent } from "@/lib/resume/content";
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  formatDateRange,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
+import { formatDateRange } from "@/lib/resume/date-display";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { normalizePdfHref } from "@/lib/resume/export-pdf";
 import {
@@ -29,7 +25,6 @@ export type ResumePdfDocumentProps = {
   title: string;
   sectionOrder?: SectionId[];
   sectionTitles?: Partial<Record<SectionId, string>>;
-  dateDisplayFormat?: DateDisplayFormat;
 };
 
 const font = RESUME_PDF_FONT_FAMILY;
@@ -345,11 +340,9 @@ function SummaryBlock({
 function WorkBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["work"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   if (!content.entries.some((e) => e.company || e.title)) return null;
   return (
@@ -362,7 +355,7 @@ function WorkBlock({
             <InlineBold text={e.title || ""} style={styles.metaCenter} />
             <Text style={styles.metaRight}>
               {[
-                formatDateRange(e.startDate, e.endDate, dateDisplayFormat),
+                formatDateRange(e.startDate, e.endDate),
                 e.location,
               ]
                 .filter(Boolean)
@@ -382,11 +375,9 @@ function WorkBlock({
 function ProjectBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["project"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   if (!content.entries.some((e) => e.name)) return null;
   return (
@@ -398,7 +389,7 @@ function ProjectBlock({
             <InlineBold text={e.name || "—"} style={styles.metaLeft} />
             <InlineBold text={e.role || ""} style={styles.metaCenter} />
             <Text style={styles.metaRight}>
-              {formatDateRange(e.startDate, e.endDate, dateDisplayFormat)}
+              {formatDateRange(e.startDate, e.endDate)}
             </Text>
           </View>
           {e.techStack.length > 0 ? (
@@ -420,11 +411,9 @@ function ProjectBlock({
 function EducationBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["education"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   if (!content.entries.some((e) => e.school || e.major)) return null;
   return (
@@ -453,7 +442,7 @@ function EducationBlock({
               </View>
               <InlineBold text={centerLabel || ""} style={styles.metaCenter} />
               <Text style={styles.metaRight}>
-                {formatDateRange(e.startDate, e.endDate, dateDisplayFormat)}
+                {formatDateRange(e.startDate, e.endDate)}
               </Text>
             </View>
             {e.gpa ? (
@@ -514,7 +503,6 @@ export function ResumeDocument({
   title,
   sectionOrder,
   sectionTitles,
-  dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 }: ResumePdfDocumentProps) {
   const ordered = orderedSections(sectionOrder);
 
@@ -551,7 +539,6 @@ export function ResumeDocument({
                   key={sectionId}
                   content={content.work}
                   title={heading}
-                  dateDisplayFormat={dateDisplayFormat}
                 />
               );
             case "project":
@@ -560,7 +547,6 @@ export function ResumeDocument({
                   key={sectionId}
                   content={content.project}
                   title={heading}
-                  dateDisplayFormat={dateDisplayFormat}
                 />
               );
             case "education":
@@ -569,7 +555,6 @@ export function ResumeDocument({
                   key={sectionId}
                   content={content.education}
                   title={heading}
-                  dateDisplayFormat={dateDisplayFormat}
                 />
               );
             case "skills":

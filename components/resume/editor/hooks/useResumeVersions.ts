@@ -7,7 +7,6 @@ import {
   type SetStateAction,
 } from "react";
 import { emptyResumeContent, type ResumeContent } from "@/lib/resume/content";
-import type { DateDisplayFormat } from "@/lib/resume/date-display";
 import { deleteLocalSharedSectionVersion } from "@/lib/resume/shared-library-storage";
 import {
   addSectionSubVersion,
@@ -16,14 +15,12 @@ import {
   duplicateSectionSubVersion,
   getActiveSectionContent,
   getActiveSectionVersionId,
-  getDateDisplayFormat,
   getSectionDisplayTitle,
   getSectionOrder,
   getSectionVersions,
   renameSectionSubVersion,
   reorderSections,
   setActiveSectionVersion,
-  setDateDisplayFormat,
   setSectionDisplayTitle,
   updateActiveSectionContent,
   type SectionId,
@@ -34,7 +31,6 @@ import {
 export interface UseResumeVersionsResult {
   composedContent: ResumeContent;
   sectionOrder: SectionId[];
-  dateDisplayFormat: DateDisplayFormat;
   updateStore: (
     updater: (store: SectionSubVersionsStore) => SectionSubVersionsStore
   ) => void;
@@ -53,7 +49,6 @@ export interface UseResumeVersionsResult {
   ) => { ok: true } | { ok: false; reason: string };
   moveSection: (sectionId: SectionId, direction: -1 | 1) => void;
   updateSectionTitle: (sectionId: SectionId, title: string) => void;
-  updateDateDisplayFormat: (format: DateDisplayFormat) => void;
 }
 
 export function useResumeVersions(
@@ -68,8 +63,6 @@ export function useResumeVersions(
     () => (store ? getSectionOrder(store) : []),
     [store]
   );
-  const dateDisplayFormat = store ? getDateDisplayFormat(store) : "YYYY.MM";
-
   const updateStore = useCallback(
     (updater: (value: SectionSubVersionsStore) => SectionSubVersionsStore) => {
       setStore((previous) => (previous ? updater(previous) : previous));
@@ -171,16 +164,9 @@ export function useResumeVersions(
       updateStore((value) => setSectionDisplayTitle(value, sectionId, title)),
     [updateStore]
   );
-  const updateDateDisplayFormat = useCallback(
-    (format: DateDisplayFormat) =>
-      updateStore((value) => setDateDisplayFormat(value, format)),
-    [updateStore]
-  );
-
   return {
     composedContent,
     sectionOrder,
-    dateDisplayFormat,
     updateStore,
     updateSection,
     getSectionCardContent,
@@ -194,6 +180,5 @@ export function useResumeVersions(
     deleteVersion,
     moveSection,
     updateSectionTitle,
-    updateDateDisplayFormat,
   };
 }

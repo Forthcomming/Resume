@@ -7,7 +7,6 @@ import type { EditorSection } from "./sections";
 import { SectionForm } from "./forms/SectionForms";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersion } from "@/lib/resume/versions";
-import type { DateDisplayFormat } from "@/lib/resume/date-display";
 import { SectionVersionModal } from "./SectionVersionModal";
 import { PhrasingSharedNotice, PhrasingSwitcher, SharedBadge } from "./Phrasing";
 
@@ -35,8 +34,6 @@ interface SectionEditorCardProps {
   onDuplicateSubVersion: (versionId: string) => void;
   onDeleteSubVersion: (versionId: string) => string | null | void;
   deleteBlockedReason: (version: SectionSubVersion) => string | null;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
 }
 
 export function SectionEditorCard({
@@ -61,8 +58,6 @@ export function SectionEditorCard({
   onDuplicateSubVersion,
   onDeleteSubVersion,
   deleteBlockedReason,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
 }: SectionEditorCardProps) {
   const Icon = section.icon;
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
@@ -135,8 +130,6 @@ export function SectionEditorCard({
             sectionId={section.id as keyof ResumeContent}
             content={content}
             onChange={onChange}
-            dateDisplayFormat={dateDisplayFormat}
-            onDateDisplayFormatChange={onDateDisplayFormatChange}
           />
         </div>
       ) : null}

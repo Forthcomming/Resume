@@ -1,11 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import {
-  DATE_DISPLAY_FORMAT_OPTIONS,
-  normalizeMonthValue,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
+import { normalizeMonthValue } from "@/lib/resume/date-display";
 import { CustomSelect } from "./CustomSelect";
 import { MonthPicker } from "./MonthPicker";
 
@@ -46,15 +42,11 @@ export function DateRangeField({
   startDate,
   endDate,
   onChange,
-  dateDisplayFormat,
-  onDateDisplayFormatChange,
 }: {
   label?: string;
   startDate: string;
   endDate: string;
   onChange: (start: string, end: string) => void;
-  dateDisplayFormat?: DateDisplayFormat;
-  onDateDisplayFormatChange?: (format: DateDisplayFormat) => void;
 }) {
   const isPresent = endDate.trim() === "present";
   const startValue = normalizeMonthValue(startDate);
@@ -98,19 +90,6 @@ export function DateRangeField({
           />
           至今
         </label>
-        {dateDisplayFormat && onDateDisplayFormatChange && (
-          <CustomSelect
-            className="ml-auto w-[132px]"
-            value={dateDisplayFormat}
-            onChange={(v) =>
-              onDateDisplayFormatChange(v as DateDisplayFormat)
-            }
-            options={DATE_DISPLAY_FORMAT_OPTIONS}
-            ariaLabel="日期展示格式"
-            align="right"
-            compact
-          />
-        )}
       </div>
     </div>
   );

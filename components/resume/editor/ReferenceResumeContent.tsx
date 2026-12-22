@@ -1,10 +1,6 @@
 import type { ResumeContent } from "@/lib/resume/content";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  formatDateRange,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
+import { formatDateRange } from "@/lib/resume/date-display";
 
 function plainText(text: string) {
   return parseInlineBoldSegments(text).map(({ value }) => value).join("");
@@ -59,13 +55,11 @@ function Items({ items }: { items: string[] }) {
  */
 export function ReferenceResumeContent({
   content,
-  dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 }: {
   content: ResumeContent;
-  dateDisplayFormat?: DateDisplayFormat;
 }) {
   const { basic_info: info, education, work, project, summary, skills } = content;
-  const dates = (start: string, end: string) => formatDateRange(start, end, dateDisplayFormat);
+  const dates = (start: string, end: string) => formatDateRange(start, end);
   const contacts = [
     info.phone && `电话：${info.phone}`,
     info.email && `邮箱：${info.email}`,

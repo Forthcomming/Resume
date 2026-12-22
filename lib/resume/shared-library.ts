@@ -1,9 +1,5 @@
 import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
 import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
-import {
   SECTION_IDS,
   composeFromSectionSubVersions,
   isResumeAssemblyConfig,
@@ -40,7 +36,6 @@ export type ResumeAssemblyConfig = {
   schemaVersion: typeof ASSEMBLY_SCHEMA;
   sectionOrder: SectionId[];
   sectionTitles: Partial<Record<SectionId, string>>;
-  dateDisplayFormat?: DateDisplayFormat;
   sections: { [K in SectionId]: { activeVersionId: string } };
   entrySections: {
     work: {
@@ -87,7 +82,6 @@ export function emptyResumeAssemblyConfig(): ResumeAssemblyConfig {
     schemaVersion: ASSEMBLY_SCHEMA,
     sectionOrder: [...SECTION_IDS],
     sectionTitles: {},
-    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     sections: emptyAssemblySections(),
     entrySections: {
       work: { order: [], entries: {} },
@@ -281,7 +275,6 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
       schemaVersion: ASSEMBLY_SCHEMA,
       sectionOrder: [...store.sectionOrder],
       sectionTitles: { ...store.sectionTitles },
-      dateDisplayFormat: store.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
       sections: assemblySections,
       entrySections: {
         work: work.assembly,
@@ -356,8 +349,6 @@ export function projectStoreFromLibraryAndAssembly(
     schemaVersion: 2,
     sectionOrder: [...assembly.sectionOrder],
     sectionTitles: { ...assembly.sectionTitles },
-    dateDisplayFormat:
-      assembly.dateDisplayFormat ?? DEFAULT_DATE_DISPLAY_FORMAT,
     sections,
     entrySections: {
       work: projectEntrySection(

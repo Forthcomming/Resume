@@ -4,11 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import type { ResumeContent } from "@/lib/resume/content";
 import { A4_HEIGHT_CSS, A4_WIDTH_CSS } from "@/lib/resume/a4";
 import { paginateResumeLines, type ResumePageSlice } from "@/lib/resume/pagination";
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  formatDateRange,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
+import { formatDateRange } from "@/lib/resume/date-display";
 import { resumeStyleCssVars } from "@/lib/resume/density";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { ReferenceResumeContent } from "./ReferenceResumeContent";
@@ -39,7 +35,6 @@ interface ResumePreviewProps {
   /** Full section order including basic_info. */
   sectionOrder?: SectionId[];
   sectionTitles?: Partial<Record<SectionId, string>>;
-  dateDisplayFormat?: DateDisplayFormat;
 }
 
 function resolveSectionTitle(
@@ -51,12 +46,8 @@ function resolveSectionTitle(
   );
 }
 
-function dateRange(
-  start: string,
-  end: string,
-  format: DateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT
-): string {
-  return formatDateRange(start, end, format);
+function dateRange(start: string, end: string): string {
+  return formatDateRange(start, end);
 }
 
 function labeledLine(
@@ -284,11 +275,9 @@ function SummaryBlock({
 function WorkBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["work"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   const hasWork = content.entries.some((e) => e.company || e.title);
   if (!hasWork) return null;
@@ -302,7 +291,7 @@ function WorkBlock({
               left={<InlineBoldText text={e.company || "—"} />}
               center={e.title ? <InlineBoldText text={e.title} /> : undefined}
               right={[
-                dateRange(e.startDate, e.endDate, dateDisplayFormat),
+                dateRange(e.startDate, e.endDate),
                 e.location,
               ]
                 .filter(Boolean)
@@ -320,11 +309,9 @@ function WorkBlock({
 function ProjectBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["project"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   const hasProject = content.entries.some((e) => e.name);
   if (!hasProject) return null;
@@ -337,7 +324,7 @@ function ProjectBlock({
             <EntryMetaRow
               left={<InlineBoldText text={e.name || "—"} />}
               center={e.role ? <InlineBoldText text={e.role} /> : undefined}
-              right={dateRange(e.startDate, e.endDate, dateDisplayFormat)}
+              right={dateRange(e.startDate, e.endDate)}
             />
             {e.techStack.length > 0 && (
               <p className="mt-0.5 text-[length:var(--resume-meta-size)] text-[#666]">
@@ -356,11 +343,9 @@ function ProjectBlock({
 function EducationBlock({
   content,
   title,
-  dateDisplayFormat,
 }: {
   content: ResumeContent["education"];
   title: string;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   const hasEdu = content.entries.some((e) => e.school || e.major);
   if (!hasEdu) return null;
@@ -393,7 +378,7 @@ function EducationBlock({
                     <InlineBoldText text={centerLabel} />
                   ) : undefined
                 }
-                right={dateRange(e.startDate, e.endDate, dateDisplayFormat)}
+                right={dateRange(e.startDate, e.endDate)}
               />
               {e.gpa ? (
                 <p className="mt-0.5 text-[length:var(--resume-body-size)] text-[#444]">
@@ -476,12 +461,10 @@ function BodySection({
   sectionId,
   content,
   sectionTitles,
-  dateDisplayFormat,
 }: {
   sectionId: Exclude<SectionId, "basic_info">;
   content: ResumeContent;
   sectionTitles?: Partial<Record<SectionId, string>>;
-  dateDisplayFormat: DateDisplayFormat;
 }) {
   const title = resolveSectionTitle(sectionId, sectionTitles);
   switch (sectionId) {
@@ -492,7 +475,6 @@ function BodySection({
         <WorkBlock
           content={content.work}
           title={title}
-          dateDisplayFormat={dateDisplayFormat}
         />
       );
     case "project":
@@ -500,7 +482,6 @@ function BodySection({
         <ProjectBlock
           content={content.project}
           title={title}
-          dateDisplayFormat={dateDisplayFormat}
         />
       );
     case "education":
@@ -508,7 +489,6 @@ function BodySection({
         <EducationBlock
           content={content.education}
           title={title}
-          dateDisplayFormat={dateDisplayFormat}
         />
       );
     case "skills":
@@ -524,7 +504,6 @@ export function ResumePreview({
   content,
   sectionOrder,
   sectionTitles,
-  dateDisplayFormat = DEFAULT_DATE_DISPLAY_FORMAT,
 }: ResumePreviewProps) {
   const { basic_info } = content;
   const measureRef = useRef<HTMLDivElement>(null);
@@ -563,7 +542,7 @@ export function ResumePreview({
     ...styleVars,
   };
 
-  const body = referenceLayout ? <ReferenceResumeContent content={content} dateDisplayFormat={dateDisplayFormat} /> : (
+  const body = referenceLayout ? <ReferenceResumeContent content={content} /> : (
     <div className="flex flex-col gap-[var(--resume-section-gap)]">
       {ordered.map((sectionId) =>
         sectionId === "basic_info" ? (
@@ -578,8 +557,7 @@ export function ResumePreview({
             sectionId={sectionId}
             content={content}
             sectionTitles={sectionTitles}
-            dateDisplayFormat={dateDisplayFormat}
-          />
+            />
         )
       )}
 
@@ -626,7 +604,7 @@ export function ResumePreview({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ordered, content, title, sectionTitles, dateDisplayFormat, referenceLayout]);
+  }, [ordered, content, title, sectionTitles, referenceLayout]);
 
   useLayoutEffect(() => {
     const preview = previewRef.current;

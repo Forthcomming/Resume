@@ -162,8 +162,6 @@ export function ResumeEditor({
                     store={store}
                     initialLibrary={initialLibrary}
                     updateStore={versions.updateStore}
-                    dateDisplayFormat={versions.dateDisplayFormat}
-                    onDateDisplayFormatChange={versions.updateDateDisplayFormat}
                     expandedKey={expandedKey}
                     onToggleExpanded={toggleExpanded}
                     usedElsewhere={usedElsewhere}
@@ -232,8 +230,6 @@ export function ResumeEditor({
                     const users = usageOf(version.id);
                     return users.length ? `「${version.name}」正被${users.map(({ title: name }) => `「${name}」`).join("、")}使用，不能删除。请先在那些简历切换到其他写法。` : null;
                   }}
-                  dateDisplayFormat={versions.dateDisplayFormat}
-                  onDateDisplayFormatChange={versions.updateDateDisplayFormat}
                 />
               );
             })}
@@ -266,7 +262,6 @@ export function ResumeEditor({
             content={versions.composedContent}
             sectionOrder={versions.sectionOrder}
             sectionTitles={store.sectionTitles}
-            dateDisplayFormat={versions.dateDisplayFormat}
           />
         </div>
       </div>

@@ -4,7 +4,6 @@ import { SectionEditorCard } from "./SectionEditorCard";
 import { ModularExperienceSection } from "./ModularExperienceSection";
 import { EDITOR_SECTIONS } from "./sections";
 import { emptyResumeContent } from "@/lib/resume/content";
-import { DEFAULT_DATE_DISPLAY_FORMAT } from "@/lib/resume/date-display";
 import { addEntryModule, initSectionSubVersionsStore } from "@/lib/resume/versions";
 
 const noop = () => undefined;
@@ -45,6 +44,7 @@ describe("collapsed phrasing visibility", () => {
   it("shows the active phrasing for an experience entry even with only the default version", () => {
     let store = initSectionSubVersionsStore(emptyResumeContent());
     store = addEntryModule(store, "work");
+    const entryId = store.entrySections.work.order[0];
 
     const html = renderToStaticMarkup(
       <ModularExperienceSection
@@ -54,9 +54,7 @@ describe("collapsed phrasing visibility", () => {
         store={store}
         initialLibrary={null}
         updateStore={noop}
-        dateDisplayFormat={DEFAULT_DATE_DISPLAY_FORMAT}
-        onDateDisplayFormatChange={noop}
-        expandedKey={null}
+        expandedKey={`work:${entryId}`}
         onToggleExpanded={noop}
         usedElsewhere={() => []}
         refreshUsage={async () => []}
@@ -68,5 +66,7 @@ describe("collapsed phrasing visibility", () => {
 
     expect(html).toContain("默认");
     expect(html).toContain("的写法，当前为「默认」");
+    expect(html).toContain("至今");
+    expect(html).not.toContain("日期展示格式");
   });
 });

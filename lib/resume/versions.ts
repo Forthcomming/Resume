@@ -8,11 +8,6 @@ import {
   type ResumeContent,
   type WorkEntry,
 } from "@/lib/resume/content";
-import {
-  DEFAULT_DATE_DISPLAY_FORMAT,
-  isDateDisplayFormat,
-  type DateDisplayFormat,
-} from "@/lib/resume/date-display";
 import { reorderList } from "@/lib/resume/reorder";
 
 export type SectionId = keyof ResumeContent;
@@ -57,8 +52,6 @@ export interface SectionSubVersionsStore {
   sectionOrder: SectionId[];
   /** Custom display labels per section (editor + PDF preview). */
   sectionTitles: Partial<Record<SectionId, string>>;
-  /** Shared date format for preview (education / work / project). */
-  dateDisplayFormat?: DateDisplayFormat;
   /** @deprecated Ignored — single campus preview style. Kept for old payloads. */
   density?: unknown;
   sections: {
@@ -74,7 +67,6 @@ interface LegacySectionSubVersionsStore {
   schemaVersion: 1;
   sectionOrder: SectionId[];
   sectionTitles: Partial<Record<SectionId, string>>;
-  dateDisplayFormat?: DateDisplayFormat;
   density?: unknown;
   sections: { [K in SectionId]: SectionBucket<ResumeContent[K]> };
 }
@@ -122,21 +114,6 @@ function sanitizeSectionTitles(
     }
   }
   return result;
-}
-
-export function getDateDisplayFormat(
-  store: SectionSubVersionsStore
-): DateDisplayFormat {
-  return isDateDisplayFormat(store.dateDisplayFormat)
-    ? store.dateDisplayFormat
-    : DEFAULT_DATE_DISPLAY_FORMAT;
-}
-
-export function setDateDisplayFormat(
-  store: SectionSubVersionsStore,
-  format: DateDisplayFormat
-): SectionSubVersionsStore {
-  return { ...store, dateDisplayFormat: format };
 }
 
 export function getSectionDisplayTitle(
@@ -359,7 +336,6 @@ export function initSectionSubVersionsStore(
     schemaVersion: 2,
     sectionOrder: defaultSectionOrder(),
     sectionTitles: {},
-    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     sections: {
       basic_info: emptyBucket("basic_info", normalized.basic_info),
       summary: emptyBucket("summary", normalized.summary),
@@ -396,7 +372,6 @@ export type ParsedResumeAssemblyConfig = {
   schemaVersion: 1;
   sectionOrder: SectionId[];
   sectionTitles: Partial<Record<SectionId, string>>;
-  dateDisplayFormat?: DateDisplayFormat;
   sections: { [K in SectionId]: { activeVersionId: string } };
   entrySections: {
     work: {
@@ -510,9 +485,6 @@ export function parseResumeAssemblyConfig(
     schemaVersion: 1,
     sectionOrder: sanitizeSectionOrder(raw.sectionOrder),
     sectionTitles: sanitizeSectionTitles(raw.sectionTitles),
-    dateDisplayFormat: isDateDisplayFormat(raw.dateDisplayFormat)
-      ? raw.dateDisplayFormat
-      : DEFAULT_DATE_DISPLAY_FORMAT,
     sections,
     entrySections: {
       work: sanitizeAssemblyEntryPointers(
@@ -577,7 +549,6 @@ export function migrateLegacyVersionStore(
     schemaVersion: 1,
     sectionOrder: defaultSectionOrder(),
     sectionTitles: {},
-    dateDisplayFormat: DEFAULT_DATE_DISPLAY_FORMAT,
     sections: {
       basic_info: migrateSectionBucket("basic_info", legacy),
       summary: migrateSectionBucket("summary", legacy),
@@ -659,7 +630,6 @@ export function migrateSectionStoreV1(
     schemaVersion: 2,
     sectionOrder: store.sectionOrder,
     sectionTitles: store.sectionTitles,
-    dateDisplayFormat: store.dateDisplayFormat,
     sections: store.sections,
     entrySections: {
       work: migrateEntrySectionV1("work", store.sections.work),
@@ -759,7 +729,6 @@ export function sanitizeSectionSubVersionsStore(
     schemaVersion: 2,
     sectionOrder: sanitizeSectionOrder(store.sectionOrder),
     sectionTitles: sanitizeSectionTitles(store.sectionTitles),
-    dateDisplayFormat: getDateDisplayFormat(store),
     sections: {
       basic_info: sanitizeSectionBucket("basic_info", store.sections?.basic_info),
       summary: sanitizeSectionBucket("summary", store.sections?.summary),
