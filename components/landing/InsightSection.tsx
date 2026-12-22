@@ -9,8 +9,8 @@ const RESUMES = [
 /** The core idea, as a diagram: experiences are assets, resumes are assemblies. */
 export function InsightSection() {
   return (
-    <section className="px-6 py-16 md:py-24">
-      <div data-reveal className="mx-auto max-w-content rounded-[28px] bg-landing-dark px-8 py-14 shadow-[0_32px_80px_rgba(42,29,94,0.3)] md:px-14 md:py-16">
+    <section className="px-6 py-12 md:py-20">
+      <div data-reveal className="mx-auto max-w-content rounded-[28px] bg-landing-dark px-8 py-10 shadow-[0_32px_80px_rgba(42,29,94,0.3)] md:px-14 md:py-16">
         <p className="text-center text-[12px] font-semibold uppercase tracking-[0.2em] text-[#B8AEF0]">
           洞察
         </p>
@@ -22,7 +22,7 @@ export function InsightSection() {
         </p>
 
         {/* diagram */}
-        <div className="mx-auto mt-12 flex max-w-3xl flex-col items-center gap-6 md:flex-row md:items-stretch md:gap-5">
+        <div className="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-6 md:mt-12 md:flex-row md:items-stretch md:gap-5">
           {/* asset side */}
           <div className="flex-1 rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-[#8f86b8]">经历 · 只保存一份</p>
@@ -41,10 +41,10 @@ export function InsightSection() {
                 ))}
               </div>
               <p className="mt-2.5 text-[11px] leading-relaxed text-[#8f86b8]">
-                改一处,所有用到它的简历同步更新
+                改一处，所有用到它的简历同步更新
               </p>
             </div>
-            <div className="mt-2.5 rounded-xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07]">
+            <div className="mt-2.5 hidden rounded-xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07] md:block">
               <p className="text-[13px] font-medium text-white/70">腾讯 · 产品策划实习</p>
             </div>
           </div>

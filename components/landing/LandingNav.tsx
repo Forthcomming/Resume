@@ -1,13 +1,18 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { FileText, Menu, X } from "lucide-react";
 import { NAV_LINKS } from "./constants";
 import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function LandingNav() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <header className="glass-surface sticky top-0 z-50">
       <div className="relative mx-auto flex h-14 max-w-content items-center px-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2" onClick={() => setMenuOpen(false)}>
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-signal to-[#9D8BFF] text-white shadow-[0_4px_10px_rgba(124,92,252,0.35)]">
             <FileText size={14} strokeWidth={2.5} />
           </span>
@@ -28,12 +33,39 @@ export function LandingNav() {
           ))}
         </nav>
 
-        <div className="ml-auto">
-          <EnterSystemButton className="inline-flex h-9 items-center rounded-xl bg-signal px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep">
-            开始整理我的经历
+        <div className="ml-auto flex items-center gap-2">
+          <EnterSystemButton className="inline-flex h-9 items-center rounded-xl bg-signal px-3.5 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] transition-all hover:bg-signal-deep md:px-4">
+            <span className="hidden sm:inline">开始整理我的经历</span>
+            <span className="sm:hidden">开始整理</span>
           </EnterSystemButton>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "关闭导航菜单" : "打开导航菜单"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white/75 text-landing-ink shadow-sm transition-colors hover:bg-white md:hidden"
+          >
+            {menuOpen ? <X size={17} strokeWidth={2.2} /> : <Menu size={17} strokeWidth={2.2} />}
+          </button>
         </div>
       </div>
+
+      {menuOpen ? (
+        <div className="border-t border-white/70 bg-white/95 px-6 py-3 shadow-[0_18px_42px_rgba(42,29,94,0.12)] backdrop-blur-xl md:hidden">
+          <nav className="mx-auto flex max-w-content flex-col">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="rounded-xl px-3 py-3 text-[14px] font-medium text-landing-ink transition-colors hover:bg-fog-soft"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      ) : null}
     </header>
   );
 }

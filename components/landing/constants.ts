@@ -30,11 +30,31 @@ export const FEATURES = [
 ] as const;
 
 export const WORKFLOW_STEPS = [
-  { label: "放进经历", accent: "blue" as const },
-  { label: "准备几种写法", accent: "teal" as const },
-  { label: "按岗位挑选", accent: "purple" as const },
-  { label: "预览微调", accent: "amber" as const },
-  { label: "导出 PDF", accent: "ink" as const },
+  {
+    label: "放进经历",
+    description: "从旧简历导入或手动补齐，先把事实收进一处。",
+    accent: "blue" as const,
+  },
+  {
+    label: "准备几种写法",
+    description: "为同一段经历留下产品向、运营向等表达。",
+    accent: "teal" as const,
+  },
+  {
+    label: "按岗位挑选",
+    description: "新建目标岗位简历，挑相关经历、隐藏不相关内容。",
+    accent: "purple" as const,
+  },
+  {
+    label: "预览微调",
+    description: "在 A4 预览里检查篇幅、措辞和最终显示内容。",
+    accent: "amber" as const,
+  },
+  {
+    label: "导出 PDF",
+    description: "确认无误后导出，投递版本和预览保持一致。",
+    accent: "ink" as const,
+  },
 ] as const;
 
 export const PAIN_SOLUTIONS = [
@@ -59,6 +79,7 @@ export const STORY_CARDS = [
   {
     role: "产品向写法",
     accent: "blue" as const,
+    focus: "需求梳理 · 协作推进",
     company: "校园活动报名优化 · 写法 A",
     bullets: [
       "围绕校园活动报名流程，访谈 12 名用户并整理核心诉求，提炼流程简化方案",
@@ -69,6 +90,7 @@ export const STORY_CARDS = [
   {
     role: "数据向写法",
     accent: "teal" as const,
+    focus: "漏斗定位 · 数据验证",
     company: "校园活动报名优化 · 写法 B",
     bullets: [
       "梳理校园活动报名漏斗，定位信息填写页为关键流失环节",
@@ -79,6 +101,7 @@ export const STORY_CARDS = [
   {
     role: "设计向写法",
     accent: "purple" as const,
+    focus: "触点梳理 · 交互方案",
     company: "校园活动报名优化 · 写法 C",
     bullets: [
       "参与校园活动报名流程优化，基于 12 名用户访谈梳理关键触点与阻塞点",

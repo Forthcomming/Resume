@@ -3,7 +3,7 @@ import { EnterSystemButton } from "@/components/landing/EnterSystemButton";
 
 export function FinalCTASection() {
   return (
-    <section className="px-6 py-16 md:py-24">
+    <section className="px-6 py-12 md:py-20">
       <div data-reveal className="relative mx-auto max-w-content overflow-hidden rounded-[28px] bg-landing-dark px-8 py-16 text-center shadow-[0_32px_80px_rgba(42,29,94,0.35)] md:px-16 md:py-20">
         <div
           aria-hidden
