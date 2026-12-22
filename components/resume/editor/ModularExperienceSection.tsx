@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronDown, ChevronRight, ChevronUp, FolderKanban, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Briefcase, ChevronRight, FolderKanban, GripVertical, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { BulletList, SummaryField, TagInput, TextField } from "./forms/fields";
 import { DateRangeField } from "./forms/DateRangeField";
