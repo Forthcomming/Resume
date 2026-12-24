@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Briefcase, ChevronRight, Folder, Pencil, Plus, Search, X } from "lucide-react";
 import { replaceExperienceLibrary, saveExperiencePatch } from "@/app/experiences/actions";
+import { ConfirmDialog } from "@/components/experiences/ConfirmDialog";
 import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
 import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
@@ -50,6 +51,12 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     setCreating(false);
     setNotice("");
   }, [experienceId, projectId]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     let local = readLocalSharedLibrary();
@@ -278,6 +285,12 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
   const [draft, setDraft] = useState<WorkEntry | ProjectEntry | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
+  const [confirming, setConfirming] = useState<
+    | { kind: "phrasing" }
+    | { kind: "experience" }
+    | { kind: "discard"; action: () => void }
+    | null
+  >(null);
   const current = entry.versions.find((version) => version.id === versionId) ?? defaultExperienceVersion(entry.versions);
   if (!current) return null;
 
@@ -285,13 +298,18 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
     setDraft(JSON.parse(JSON.stringify(current.content)) as WorkEntry | ProjectEntry);
   };
 
-  const discardDraft = () => !draft || window.confirm("切换写法会丢弃未保存的修改，继续？");
+  const guardDraft = (action: () => void) => {
+    if (!draft) return action();
+    setConfirming({ kind: "discard", action });
+  };
 
   const switchVersion = (id: string) => {
-    if (!discardDraft()) return;
-    setVersionId(id);
-    setDraft(null);
-    setRenaming(false);
+    if (id === current.id) return;
+    guardDraft(() => {
+      setVersionId(id);
+      setDraft(null);
+      setRenaming(false);
+    });
   };
 
   const commitRename = async () => {
@@ -300,26 +318,63 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
   };
 
   const createPhrasing = async () => {
-    if (!discardDraft()) return;
-    const createdId = await onCreatePhrasing(current.id);
-    if (!createdId) return;
-    setVersionId(createdId);
-    setDraft(null);
+    guardDraft(() => {
+      void (async () => {
+        const createdId = await onCreatePhrasing(current.id);
+        if (!createdId) return;
+        setVersionId(createdId);
+        setDraft(null);
+      })();
+    });
   };
 
-  const deletePhrasing = async () => {
-    if (!window.confirm(`删除写法「${current.name}」？此操作不可撤销。`)) return;
-    if (await onDeletePhrasing(current.id)) {
-      setVersionId("");
-      setDraft(null);
+  const confirmDialogProps = (): {
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null => {
+    if (!confirming) return null;
+    if (confirming.kind === "phrasing") {
+      return {
+        title: `删除写法「${current.name}」？`,
+        body: "删除后不可恢复。如果该写法正被简历使用，删除会被拦截。",
+        confirmLabel: "删除写法",
+        onConfirm: () => {
+          void (async () => {
+            if (await onDeletePhrasing(current.id)) {
+              setVersionId("");
+              setDraft(null);
+            }
+            setConfirming(null);
+          })();
+        },
+      };
     }
+    if (confirming.kind === "experience") {
+      const usage = usageCount > 0 ? `这段经历正被 ${usageCount} 份简历使用，删除后这些简历中的对应内容也会消失。` : "";
+      return {
+        title: `删除「${entry.label}」？`,
+        body: `将删除全部 ${entry.versions.length} 种写法。${usage}此操作不可撤销。`,
+        confirmLabel: "删除经历",
+        onConfirm: () => {
+          setConfirming(null);
+          void onDeleteExperience();
+        },
+      };
+    }
+    return {
+      title: "丢弃未保存的修改？",
+      body: "当前写法有未保存的编辑，切换后修改将丢失。",
+      confirmLabel: "丢弃并继续",
+      onConfirm: () => {
+        setConfirming(null);
+        confirming.action();
+      },
+    };
   };
 
-  const deleteExperience = async () => {
-    const usage = usageCount > 0 ? `这段经历正被 ${usageCount} 份简历使用，删除后这些简历中的对应内容也会消失。` : "";
-    if (!window.confirm(`删除「${entry.label}」及全部 ${entry.versions.length} 种写法？${usage}此操作不可撤销。`)) return;
-    await onDeleteExperience();
-  };
+  const dialogProps = confirmDialogProps();
 
   const activeTabClass = "flex items-center gap-1 rounded-lg bg-ink pl-3 pr-1.5 py-1.5 text-sm text-white";
   const iconButton = "rounded p-0.5 text-white/70 transition-colors hover:bg-white/15 hover:text-white";
@@ -345,7 +400,7 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
             <span key={version.id} className={activeTabClass}>
               <button type="button" aria-pressed="true" onClick={() => switchVersion(version.id)}>{version.name}</button>
               <button type="button" aria-label="重命名写法" className={iconButton} onClick={() => { setRenameValue(version.name); setRenaming(true); }}><Pencil size={13} aria-hidden /></button>
-              {entry.versions.length > 1 && <button type="button" aria-label="删除写法" className={iconButton} onClick={() => void deletePhrasing()}><X size={13} aria-hidden /></button>}
+              {entry.versions.length > 1 && <button type="button" aria-label="删除写法" className={iconButton} onClick={() => setConfirming({ kind: "phrasing" })}><X size={13} aria-hidden /></button>}
             </span>
           )
         ) : (
@@ -377,8 +432,19 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
         </>
       )}
       <div className="mt-5 border-t border-line/60 pt-3">
-        <button type="button" disabled={busy} onClick={() => void deleteExperience()} className="text-xs text-red-500/90 transition-colors hover:text-red-600 disabled:opacity-50">删除这段经历</button>
+        <button type="button" disabled={busy} onClick={() => setConfirming({ kind: "experience" })} className="text-xs text-red-500/90 transition-colors hover:text-red-600 disabled:opacity-50">删除这段经历</button>
       </div>
+      {dialogProps && (
+        <ConfirmDialog
+          open
+          busy={busy}
+          title={dialogProps.title}
+          body={dialogProps.body}
+          confirmLabel={dialogProps.confirmLabel}
+          onConfirm={dialogProps.onConfirm}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
     </article>
   );
 }
