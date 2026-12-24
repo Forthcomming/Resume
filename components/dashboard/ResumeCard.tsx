@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { FileText, MoreHorizontal, Pencil, Sparkles, Trash2 } from "lucide-react";
 import type { Resume } from "@/types/resume";
 import { DEMO_USER_ID } from "@/lib/resume/schema";
 import { removeLocalResume, upsertLocalResume } from "@/lib/resume/local-storage";
@@ -57,6 +57,7 @@ export function ResumeCard({
   const href = localOnly
     ? `/resume/${resume.id}?title=${encodeURIComponent(resume.title)}`
     : `/resume/${resume.id}`;
+  const tailorHref = `/resume/${resume.id}/tailor?title=${encodeURIComponent(resume.title)}`;
 
   useEffect(() => {
     setDraftTitle(resume.title);
@@ -162,6 +163,15 @@ export function ResumeCard({
             className="glass-control absolute right-0 mt-1 w-36 overflow-hidden rounded-xl py-1"
             onClick={(e) => e.stopPropagation()}
           >
+            <Link
+              role="menuitem"
+              href={tailorHref}
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink hover:bg-fog-soft"
+            >
+              <Sparkles size={14} strokeWidth={2} />
+              AI 按 JD 定制
+            </Link>
             <button
               type="button"
               role="menuitem"

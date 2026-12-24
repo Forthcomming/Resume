@@ -24,7 +24,7 @@ export function JDTailorEntry({
           <Sparkles size={16} strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-ink">为另一个岗位做一版</p>
+          <p className="text-[13px] font-semibold text-ink">AI 按 JD 定制一版</p>
         </div>
 
         {saveState === "error" || saveState === "unsaved" ? (
@@ -46,7 +46,7 @@ export function JDTailorEntry({
             href={href}
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12px] font-medium text-white transition hover:bg-[#26384a] active:scale-[0.98]"
           >
-            填写岗位描述
+            粘贴岗位描述
             <ArrowRight size={13} />
           </Link>
         )}

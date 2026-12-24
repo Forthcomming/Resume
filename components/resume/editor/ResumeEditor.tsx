@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Info, Undo2, X } from "lucide-react";
 import { EditorTopBar } from "./EditorTopBar";
+import { JDTailorEntry } from "./JDTailorEntry";
 import { ModularExperienceSection } from "./ModularExperienceSection";
 import { ResumePreview } from "./ResumePreview";
 import { SectionEditorCard } from "./SectionEditorCard";
@@ -145,7 +146,8 @@ export function ResumeEditor({
 
       <div className="resume-editor-main flex min-h-0 flex-1">
         <div id="resume-edit-pane" className={`${showPreview ? "hidden lg:flex" : "flex"} no-print relative w-full min-w-0 flex-col border-r border-line bg-[#FBFAFE] lg:w-[46%]`}>
-          <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 sm:p-5">
+          <div className="relative min-h-0 flex-1">
+            <div className="h-full space-y-3 overflow-auto p-3 sm:p-5">
             <p className="flex items-start gap-2 rounded-xl bg-signal-soft px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
               <Info size={14} className="mt-px shrink-0 text-signal" />
               <span>编辑内容自动保存，右侧预览就是最终导出的 PDF 效果。</span>
@@ -253,6 +255,13 @@ export function ResumeEditor({
               </button>
             </div>
           ) : null}
+          </div>
+          <JDTailorEntry
+            resumeId={id}
+            title={persistence.resumeTitle}
+            saveState={persistence.saveState}
+            onRetrySave={persistence.retrySave}
+          />
         </div>
 
         <div ref={previewStage} id="resume-preview-pane" className={`${showPreview ? "block" : "hidden lg:block"} resume-print-stage desk-grid w-full min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-gutter:stable] lg:flex-1 lg:px-10 print:block`}>
