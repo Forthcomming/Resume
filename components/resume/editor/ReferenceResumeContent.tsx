@@ -1,4 +1,5 @@
 import type { ResumeContent } from "@/lib/resume/content";
+import { bulletText, isPlainBullet } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { formatDateRange } from "@/lib/resume/date-display";
 
@@ -41,10 +42,15 @@ function Items({ items }: { items: string[] }) {
   const visible = items.filter((item) => item.trim());
   if (!visible.length) return null;
   return <ul>{visible.map((item, index) => {
-    const source = item.trim();
+    const plain = isPlainBullet(item);
+    const source = bulletText(item).trim();
     const text = plainText(source);
     const label = text.match(/^[^：:；;，,:\s\n]{1,24}[：:]/)?.[0];
-    return <li key={index}><InlineText text={source} boldPrefixLength={label?.length ?? 0} /></li>;
+    return (
+      <li key={index} className={plain ? "reference-resume-plain-line" : undefined}>
+        <InlineText text={source} boldPrefixLength={label?.length ?? 0} />
+      </li>
+    );
   })}</ul>;
 }
 

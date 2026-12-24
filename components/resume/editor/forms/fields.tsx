@@ -3,6 +3,7 @@
 import { Plus, Trash2, X, Sparkles, GripVertical } from "lucide-react";
 import { useState } from "react";
 import clsx from "clsx";
+import { bulletText, isPlainBullet, setBulletPlain, toggleBulletPlain } from "@/lib/resume/bullet-lines";
 import { RichTextInput } from "./RichTextInput";
 
 /** Shared chrome: always editable white; filled = stronger border + ink text. */
@@ -275,7 +276,12 @@ export function BulletList({
 }) {
   const update = (i: number, v: string) => {
     const next = [...bullets];
-    next[i] = v;
+    next[i] = setBulletPlain(v, isPlainBullet(bullets[i] ?? ""));
+    onChange(next);
+  };
+  const toggleMarker = (i: number) => {
+    const next = [...bullets];
+    next[i] = toggleBulletPlain(next[i] ?? "");
     onChange(next);
   };
   const add = () => onChange([...bullets, ""]);
@@ -292,10 +298,22 @@ export function BulletList({
         {bullets.map((b, i) => (
             <div key={i} className="space-y-1.5">
               <div className="flex items-start gap-2">
-                <span className="mt-2.5 text-ink-muted">•</span>
+                <button
+                  type="button"
+                  onClick={() => toggleMarker(i)}
+                  aria-label="切换要点圆点"
+                  aria-pressed={!isPlainBullet(b)}
+                  title={isPlainBullet(b) ? "当前无圆点，点击恢复圆点" : "当前有圆点，点击去掉圆点"}
+                  className={clsx(
+                    "mt-1 flex h-8 w-4 shrink-0 items-center justify-center rounded transition-colors hover:bg-fog-soft",
+                    isPlainBullet(b) ? "text-ink-muted/40" : "text-ink-muted"
+                  )}
+                >
+                  •
+                </button>
                 <div className="min-w-0 flex-1">
                   <RichTextInput
-                    value={b}
+                    value={bulletText(b)}
                     onChange={(next) => update(i, next)}
                     placeholder="一条成就或职责描述"
                     multiline

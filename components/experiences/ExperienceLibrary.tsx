@@ -7,6 +7,7 @@ import { Briefcase, ChevronRight, Folder, Plus, Search } from "lucide-react";
 import { saveExperiencePatch } from "@/app/experiences/actions";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { addExperienceNotes, createExperiencePatch, defaultExperienceVersion, listExperiences } from "@/lib/resume/experience-library";
+import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
 import { mergeSharedLibraryPreferIncoming, type SharedSectionLibrary } from "@/lib/resume/shared-library";
@@ -177,7 +178,7 @@ function ExperienceCard({ entry, busy, onAddNotes }: {
       </div>
       {current.role && <p className="mt-3 text-xs text-ink-muted">{current.role}</p>}
       {current.content.summary && <p className="mt-3 text-sm text-ink-soft">{parseInlineBoldSegments(current.content.summary).map(({ value }) => value).join("")}</p>}
-      {current.content.bullets.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{current.content.bullets.filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bullet).map(({ value }) => value).join("")}</li>)}</ul>}
+      {current.content.bullets.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{current.content.bullets.filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bulletText(bullet)).map(({ value }) => value).join("")}</li>)}</ul>}
       {editing ? (
         <form className="mt-3 space-y-2" onSubmit={async (event) => {
           event.preventDefault();

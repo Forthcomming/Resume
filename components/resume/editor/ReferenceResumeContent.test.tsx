@@ -38,4 +38,25 @@ describe("ReferenceResumeContent inline bold", () => {
     expect(html).toContain("<strong>产品体验：</strong>");
     expect(html).toContain("<strong>转化率</strong>");
   });
+
+  it("renders plain lines without the list marker class or leaked prefix", () => {
+    const content = emptyResumeContent();
+    content.work.entries = [
+      {
+        ...emptyWorkEntry(),
+        company: "示例公司",
+        title: "产品经理",
+        bullets: ["@@OKR1：重构输入机制", "规则问答助手：减少工作流中断"],
+      },
+    ];
+
+    const html = renderToStaticMarkup(<ReferenceResumeContent content={content} />);
+
+    expect(html).not.toContain("@@");
+    expect(html).toContain("<strong>OKR1：</strong>");
+    expect(html).toContain("重构输入机制");
+    expect(html).toContain('reference-resume-plain-line');
+    // The dotted line keeps normal list rendering; exactly one plain line exists.
+    expect(html.match(/reference-resume-plain-line/g)).toHaveLength(1);
+  });
 });

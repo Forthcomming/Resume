@@ -10,6 +10,7 @@ import {
   StyleSheet,
 } from "@react-pdf/renderer";
 import type { ResumeContent } from "@/lib/resume/content";
+import { bulletText, isPlainBullet } from "@/lib/resume/bullet-lines";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { normalizePdfHref } from "@/lib/resume/export-pdf";
@@ -201,17 +202,23 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-function Bullets({ items }: { items: string[] }) {
+export function Bullets({ items }: { items: string[] }) {
   const visible = items.filter((b) => b.trim());
   if (visible.length === 0) return null;
   return (
     <View>
-      {visible.map((b, i) => (
-        <View key={i} style={styles.bulletRow} wrap={false}>
-          <Text style={styles.bulletMark}>•</Text>
-          <InlineBold text={b} style={styles.bulletText} />
-        </View>
-      ))}
+      {visible.map((b, i) => {
+        const plain = isPlainBullet(b);
+        return (
+          <View key={i} style={styles.bulletRow} wrap={false}>
+            {!plain && <Text style={styles.bulletMark}>•</Text>}
+            <InlineBold
+              text={plain ? bulletText(b) : b}
+              style={styles.bulletText}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 }
