@@ -286,6 +286,15 @@ export function BulletList({
   };
   const add = () => onChange([...bullets, ""]);
   const remove = (i: number) => onChange(bullets.filter((_, idx) => idx !== i));
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragReady, setDragReady] = useState<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (from === to) return;
+    const next = [...bullets];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    onChange(next);
+  };
 
   return (
     <div>
@@ -296,8 +305,33 @@ export function BulletList({
       )}
       <div className="space-y-1.5">
         {bullets.map((b, i) => (
-            <div key={i} className="space-y-1.5">
+            <div
+              key={i}
+              className={clsx("space-y-1.5 rounded-lg", dragging === i && "opacity-40")}
+              draggable={dragReady === i}
+              onDragStart={() => setDragging(i)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => {
+                if (dragging !== null) move(dragging, i);
+                setDragging(null);
+                setDragReady(null);
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDragReady(null);
+              }}
+            >
               <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  aria-label="拖动调整顺序"
+                  onMouseDown={() => setDragReady(i)}
+                  onMouseUp={() => setDragReady(null)}
+                  onBlur={() => setDragReady(null)}
+                  className="mt-1 flex h-8 w-4 shrink-0 cursor-grab items-center justify-center rounded text-ink-muted/60 transition-colors hover:bg-fog-soft hover:text-ink-muted active:cursor-grabbing"
+                >
+                  <GripVertical size={13} strokeWidth={2} />
+                </button>
                 <button
                   type="button"
                   onClick={() => toggleMarker(i)}
