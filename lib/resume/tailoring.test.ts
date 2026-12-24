@@ -57,4 +57,16 @@ describe("resume tailoring v2", () => {
   it("builds default titles", () => {
     expect(defaultTailoredResumeTitle("字节跳动", "AI 产品经理")).toBe("字节跳动·AI 产品经理");
   });
+
+  it("rejects bullet rewrites after the bullets were reordered instead of corrupting content", () => {
+    const { store, entryId, dataVersionId } = fixture();
+    const reordered = JSON.parse(JSON.stringify(store));
+    const version = reordered.entrySections.work.entries[entryId].versions.find((v: { id: string }) => v.id === dataVersionId);
+    version.content.bullets = ["另一条要点", ...version.content.bullets];
+
+    expect(createWorkspaceFingerprint("主简历", emptyResumeContent(), reordered)).not.toBe(createWorkspaceFingerprint("主简历", emptyResumeContent(), store));
+    expect(() => applyTailoringActions(reordered, [
+      { id: "a1", type: "rewrite_entry_bullet", sectionId: "work", entryId, versionId: dataVersionId, bulletIndex: 0, original: "搭建用户行为漏斗", suggested: "改写", reason: "", requirementIds: [] },
+    ], "岗位版")).toThrow("原始 Bullet 已变化");
+  });
 });

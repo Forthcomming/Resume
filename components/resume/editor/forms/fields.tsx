@@ -256,6 +256,14 @@ export function SummaryField({
   );
 }
 
+export function reorderBullets(bullets: string[], from: number, to: number): string[] {
+  if (from === to || from < 0 || to < 0 || from >= bullets.length || to >= bullets.length) return bullets;
+  const next = [...bullets];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 /** Editable list of bullet lines, each with add/remove and optional AI trigger. */
 export function BulletList({
   label,
@@ -288,13 +296,7 @@ export function BulletList({
   const remove = (i: number) => onChange(bullets.filter((_, idx) => idx !== i));
   const [dragging, setDragging] = useState<number | null>(null);
   const [dragReady, setDragReady] = useState<number | null>(null);
-  const move = (from: number, to: number) => {
-    if (from === to) return;
-    const next = [...bullets];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    onChange(next);
-  };
+  const move = (from: number, to: number) => onChange(reorderBullets(bullets, from, to));
 
   return (
     <div>
