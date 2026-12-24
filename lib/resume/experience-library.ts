@@ -1,4 +1,5 @@
-import { emptyProjectEntry, emptyResumeContent, emptyWorkEntry } from "./content";
+import { emptyProjectEntry, emptyResumeContent, emptyWorkEntry, type ProjectEntry, type WorkEntry } from "./content";
+import { normalizeMonthValue } from "./date-display";
 import {
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
@@ -94,13 +95,81 @@ export function attachLibraryExperience(
   return addEntryVersion(attached, section, id, "精选要点", { content: { ...version.content, bullets } });
 }
 
-export function createExperiencePatch(section: EntrySectionId, label: string, role: string, bullets: string[]) {
+export function createExperiencePatch(
+  section: EntrySectionId,
+  label: string,
+  role: string,
+  bullets: string[],
+  options: { startDate?: string; endDate?: string } = {}
+) {
   const content = emptyResumeContent();
-  if (section === "work") content.work.entries.push({ ...emptyWorkEntry(), company: label, title: role, bullets });
-  else content.project.entries.push({ ...emptyProjectEntry(), name: label, role, bullets });
+  const startDate = normalizeMonthValue(options.startDate ?? "");
+  const endDate = normalizeMonthValue(options.endDate ?? "");
+  if (section === "work") content.work.entries.push({ ...emptyWorkEntry(), company: label, title: role, bullets, startDate, endDate });
+  else content.project.entries.push({ ...emptyProjectEntry(), name: label, role, bullets, startDate, endDate });
   const { library } = splitStoreToLibraryAndAssembly(initSectionSubVersionsStore(content));
   const patch = emptySharedSectionLibrary();
   patch.entrySections = library.entrySections;
+  return patch;
+}
+
+function jsonClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function updateExperienceVersion(
+  library: SharedSectionLibrary,
+  section: EntrySectionId,
+  id: string,
+  versionId: string,
+  content: WorkEntry | ProjectEntry
+): SharedSectionLibrary | null {
+  const patch = emptySharedSectionLibrary();
+
+  if (section === "work") {
+    const entry = library.entrySections.work.entries[id];
+    if (!entry?.versions.some((version) => version.id === versionId)) return null;
+    const next = jsonClone(content) as WorkEntry;
+    next.startDate = normalizeMonthValue(next.startDate ?? "");
+    next.endDate = normalizeMonthValue(next.endDate ?? "");
+    patch.entrySections.work.entries[id] = {
+      versions: entry.versions.map((version) => ({
+        ...version,
+        content: version.id === versionId
+          ? jsonClone(next)
+          : {
+              ...version.content,
+              company: next.company,
+              title: next.title,
+              location: next.location,
+              startDate: next.startDate,
+              endDate: next.endDate,
+            },
+      })),
+    };
+    return patch;
+  }
+
+  const entry = library.entrySections.project.entries[id];
+  if (!entry?.versions.some((version) => version.id === versionId)) return null;
+  const next = jsonClone(content) as ProjectEntry;
+  next.startDate = normalizeMonthValue(next.startDate ?? "");
+  next.endDate = normalizeMonthValue(next.endDate ?? "");
+  patch.entrySections.project.entries[id] = {
+    versions: entry.versions.map((version) => ({
+      ...version,
+      content: version.id === versionId
+        ? jsonClone(next)
+        : {
+            ...version.content,
+            name: next.name,
+            role: next.role,
+            startDate: next.startDate,
+            endDate: next.endDate,
+            link: next.link,
+          },
+    })),
+  };
   return patch;
 }
 

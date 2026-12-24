@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addExperienceNotes, attachLibraryExperience, createExperiencePatch, defaultExperienceVersion, listExperiences } from "./experience-library";
+import { addExperienceNotes, attachLibraryExperience, createExperiencePatch, defaultExperienceVersion, listExperiences, updateExperienceVersion } from "./experience-library";
+import { emptyWorkEntry } from "./content";
 import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, parseSharedSectionLibrary, projectStoreFromLibraryAndAssembly, splitStoreToLibraryAndAssembly } from "./shared-library";
 import { composeFromSectionSubVersions, deleteEntryModule } from "./versions";
 
@@ -99,5 +100,83 @@ describe("experience library", () => {
     const blank = projectStoreFromLibraryAndAssembly(older, emptyResumeAssemblyConfig());
     const attached = attachLibraryExperience(blank, older, "project", project.id, "project-version", [0]);
     expect(composeFromSectionSubVersions(attached).project.entries[0].bullets).toEqual(["保留的要点"]);
+  });
+
+  it("creates experiences with normalized start and end months", () => {
+    const patch = createExperiencePatch("work", "字节跳动", "产品实习生", ["负责增长策略"], {
+      startDate: "2024.6",
+      endDate: "present",
+    });
+    const [experience] = listExperiences(patch);
+
+    expect(experience.startDate).toBe("2024-06");
+    expect(experience.endDate).toBe("present");
+  });
+
+  it("copies fact fields to every phrasing but keeps bullets version-specific", () => {
+    const library = parseSharedSectionLibrary(JSON.parse(JSON.stringify(createExperiencePatch(
+      "work",
+      "字节跳动",
+      "产品实习生",
+      ["完整要点"],
+      { startDate: "2024-06", endDate: "2024-09" }
+    ))));
+    const [experience] = listExperiences(library);
+    const source = library.entrySections.work.entries[experience.id].versions[0];
+    library.entrySections.work.entries[experience.id].versions.push({
+      ...source,
+      id: "tailored-version",
+      name: "产品向",
+      content: { ...source.content, company: "旧公司", bullets: ["精简要点"] },
+    });
+
+    const patch = updateExperienceVersion(library, "work", experience.id, source.id, {
+      ...source.content,
+      company: "新公司",
+      location: "上海",
+      startDate: "2024-07",
+      bullets: ["改写后的完整要点"],
+    });
+
+    const versions = patch?.entrySections.work.entries[experience.id].versions;
+    expect(versions?.map((version) => version.content.company)).toEqual(["新公司", "新公司"]);
+    expect(versions?.map((version) => version.content.location)).toEqual(["上海", "上海"]);
+    expect(versions?.map((version) => version.content.startDate)).toEqual(["2024-07", "2024-07"]);
+    expect(versions?.[0].content.bullets).toEqual(["改写后的完整要点"]);
+    expect(versions?.[1].content.bullets).toEqual(["精简要点"]);
+  });
+
+  it("updates project identity fields across phrasings without forcing tech stack onto them", () => {
+    const patch = createExperiencePatch("project", "ResumeKit", "负责人", ["初版"], {
+      startDate: "2024-01",
+      endDate: "2024-03",
+    });
+    const [project] = listExperiences(patch);
+    const versions = patch.entrySections.project.entries[project.id].versions;
+    const source = versions[0];
+    versions.push({
+      ...source,
+      id: "tailored-version",
+      name: "技术向",
+      content: { ...source.content, role: "旧角色", link: "", techStack: ["Vue"] },
+    });
+
+    const update = updateExperienceVersion(patch, "project", project.id, source.id, {
+      ...source.content,
+      role: "核心开发",
+      link: "https://example.com",
+      techStack: ["React"],
+    });
+
+    const updatedVersions = update?.entrySections.project.entries[project.id].versions;
+    expect(updatedVersions?.map((version) => version.content.role)).toEqual(["核心开发", "核心开发"]);
+    expect(updatedVersions?.map((version) => version.content.link)).toEqual(["https://example.com", "https://example.com"]);
+    expect(updatedVersions?.[0].content.techStack).toEqual(["React"]);
+    expect(updatedVersions?.[1].content.techStack).toEqual(["Vue"]);
+  });
+
+  it("returns null when updating a missing experience or phrasing", () => {
+    const library = createExperiencePatch("work", "字节跳动", "产品", ["要点"]);
+    expect(updateExperienceVersion(library, "work", "missing", "missing", emptyWorkEntry())).toBeNull();
   });
 });
