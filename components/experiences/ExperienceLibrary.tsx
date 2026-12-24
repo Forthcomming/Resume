@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Briefcase, ChevronRight, Folder, Plus, Search } from "lucide-react";
-import { saveExperiencePatch } from "@/app/experiences/actions";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Briefcase, ChevronRight, Folder, Pencil, Plus, Search, X } from "lucide-react";
+import { replaceExperienceLibrary, saveExperiencePatch } from "@/app/experiences/actions";
 import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
 import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
-import { createExperiencePatch, defaultExperienceVersion, listExperiences, updateExperienceVersion } from "@/lib/resume/experience-library";
+import { countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renamePhrasingPatch, updateExperienceVersion } from "@/lib/resume/experience-library";
 import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
 import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
-import { mergeSharedLibraryPreferIncoming, type SharedSectionLibrary } from "@/lib/resume/shared-library";
-import { migrateLegacyStoresForResumeIds, readLocalSharedLibrary, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
+import { mergeSharedLibraryPreferIncoming, removeEntryVersionFromLibrary, type SharedSectionLibrary } from "@/lib/resume/shared-library";
+import { migrateLegacyStoresForResumeIds, readLocalSharedLibrary, readResumeAssemblyConfig, saveResumeAssemblyConfig, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
 
 const control = "glass-control w-full rounded-xl px-3 py-2 text-sm text-ink";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-signal px-4 py-2 text-sm font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] disabled:opacity-50";
@@ -36,6 +36,7 @@ function entryTypeLabel(entry: Experience) {
 }
 
 export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSectionLibrary | null }) {
+  const router = useRouter();
   const params = useSearchParams();
   const experienceId = params.get("experience");
   const projectId = params.get("project");
@@ -76,6 +77,71 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     setNotice(result === "error" ? "已保存到本机，云端同步失败。" : successMessage);
     setBusy(false);
     return true;
+  }
+
+  /** Wholesale save for deletions, which the additive patch merge cannot express. */
+  async function saveFull(next: SharedSectionLibrary, successMessage: string) {
+    setBusy(true);
+    try {
+      writeLocalSharedLibrary(next);
+      setLibrary(next);
+    } catch {
+      setNotice("保存失败，请检查浏览器存储空间后重试。");
+      setBusy(false);
+      return false;
+    }
+    const result = await replaceExperienceLibrary(next).catch(() => "error");
+    setNotice(result === "error" ? "已保存到本机，云端同步失败。" : successMessage);
+    setBusy(false);
+    return true;
+  }
+
+  function localAssemblies() {
+    return readLocalResumeIndex()
+      .map(({ id }) => ({ resumeId: id, assembly: readResumeAssemblyConfig(id) }))
+      .filter((item): item is { resumeId: string; assembly: NonNullable<typeof item.assembly> } => Boolean(item.assembly));
+  }
+
+  async function createPhrasing(section: "work" | "project", entryId: string, baseVersionId: string, versionCount: number) {
+    if (!library) return null;
+    const patch = createPhrasingPatch(library, section, entryId, baseVersionId, `写法 ${versionCount + 1}`);
+    if (!patch) return null;
+    const created = patch.entrySections[section].entries[entryId].versions.at(-1);
+    if (!created || !(await save(patch, "新写法已创建，内容复制自当前写法。"))) return null;
+    return created.id;
+  }
+
+  async function renamePhrasing(section: "work" | "project", entryId: string, versionId: string, name: string) {
+    if (!library) return false;
+    const patch = renamePhrasingPatch(library, section, entryId, versionId, name);
+    return patch ? save(patch, "写法已重命名。") : false;
+  }
+
+  async function deletePhrasing(section: "work" | "project", entryId: string, versionId: string) {
+    if (!library) return false;
+    let next: SharedSectionLibrary;
+    try {
+      next = removeEntryVersionFromLibrary(library, section, entryId, versionId, localAssemblies().map(({ assembly }) => assembly));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "删除失败，请稍后重试。");
+      return false;
+    }
+    return saveFull(next, "写法已删除。");
+  }
+
+  async function deleteExperience(section: "work" | "project", entryId: string) {
+    if (!library) return false;
+    for (const { resumeId, assembly } of localAssemblies()) {
+      const bucket = assembly.entrySections[section];
+      if (!bucket.entries[entryId]) continue;
+      delete bucket.entries[entryId];
+      bucket.order = bucket.order.filter((id) => id !== entryId);
+      saveResumeAssemblyConfig(resumeId, assembly);
+    }
+    const next = deleteExperienceFromLibrary(library, section, entryId);
+    const saved = await saveFull(next, "经历已删除。");
+    if (saved) router.push("/experiences");
+    return saved;
   }
 
   async function create(draft: CreateExperienceDraft) {
@@ -123,11 +189,17 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
       {notice && <p className={`mt-3 text-sm ${notice.includes("失败") ? "text-red-600" : "text-ink-soft"}`} role="status">{notice}</p>}
       {creating && !detail && <CreateExperienceForm busy={busy} onCancel={() => setCreating(false)} onCreate={create} />}
       {detail ? <div className="mt-6">
-        <ExperienceCard key={`${detail.section}:${detail.id}`} entry={detail} busy={busy} onUpdateVersion={async (versionId, content) => {
-          if (!library) return false;
-          const patch = updateExperienceVersion(library, detail.section, detail.id, versionId, content);
-          return patch ? save(patch, "写法已保存，使用这段经历的简历会同步更新。") : false;
-        }} />
+        <ExperienceCard key={`${detail.section}:${detail.id}`} entry={detail} busy={busy}
+          usageCount={countExperienceUsage(localAssemblies().map(({ assembly }) => assembly), detail.section, detail.id)}
+          onUpdateVersion={async (versionId, content) => {
+            if (!library) return false;
+            const patch = updateExperienceVersion(library, detail.section, detail.id, versionId, content);
+            return patch ? save(patch, "写法已保存，使用这段经历的简历会同步更新。") : false;
+          }}
+          onCreatePhrasing={(baseVersionId) => createPhrasing(detail.section, detail.id, baseVersionId, detail.versions.length)}
+          onRenamePhrasing={(versionId, name) => renamePhrasing(detail.section, detail.id, versionId, name)}
+          onDeletePhrasing={(versionId) => deletePhrasing(detail.section, detail.id, versionId)}
+          onDeleteExperience={() => deleteExperience(detail.section, detail.id)} />
       </div> : <div className="mt-5 space-y-3">
         {visibleEntries.map((entry) => <ExperienceLink key={`${entry.section}:${entry.id}`} entry={entry} href={entry.section === "work" ? experienceHref(entry.id) : experienceHref(undefined, entry.id)} />)}
         {library && visibleEntries.length === 0 && (
@@ -192,13 +264,20 @@ function ExperienceLink({ entry, href }: { entry: Experience; href: string }) {
   </Link>;
 }
 
-function ExperienceCard({ entry, busy, onUpdateVersion }: {
+function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhrasing, onRenamePhrasing, onDeletePhrasing, onDeleteExperience }: {
   entry: ReturnType<typeof listExperiences>[number];
   busy: boolean;
+  usageCount: number;
   onUpdateVersion: (versionId: string, content: WorkEntry | ProjectEntry) => Promise<boolean>;
+  onCreatePhrasing: (baseVersionId: string) => Promise<string | null>;
+  onRenamePhrasing: (versionId: string, name: string) => Promise<boolean>;
+  onDeletePhrasing: (versionId: string) => Promise<boolean>;
+  onDeleteExperience: () => Promise<boolean>;
 }) {
   const [versionId, setVersionId] = useState("");
   const [draft, setDraft] = useState<WorkEntry | ProjectEntry | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
   const current = entry.versions.find((version) => version.id === versionId) ?? defaultExperienceVersion(entry.versions);
   if (!current) return null;
 
@@ -206,11 +285,73 @@ function ExperienceCard({ entry, busy, onUpdateVersion }: {
     setDraft(JSON.parse(JSON.stringify(current.content)) as WorkEntry | ProjectEntry);
   };
 
+  const discardDraft = () => !draft || window.confirm("切换写法会丢弃未保存的修改，继续？");
+
+  const switchVersion = (id: string) => {
+    if (!discardDraft()) return;
+    setVersionId(id);
+    setDraft(null);
+    setRenaming(false);
+  };
+
+  const commitRename = async () => {
+    setRenaming(false);
+    if (renameValue.trim() && renameValue.trim() !== current.name) await onRenamePhrasing(current.id, renameValue);
+  };
+
+  const createPhrasing = async () => {
+    if (!discardDraft()) return;
+    const createdId = await onCreatePhrasing(current.id);
+    if (!createdId) return;
+    setVersionId(createdId);
+    setDraft(null);
+  };
+
+  const deletePhrasing = async () => {
+    if (!window.confirm(`删除写法「${current.name}」？此操作不可撤销。`)) return;
+    if (await onDeletePhrasing(current.id)) {
+      setVersionId("");
+      setDraft(null);
+    }
+  };
+
+  const deleteExperience = async () => {
+    const usage = usageCount > 0 ? `这段经历正被 ${usageCount} 份简历使用，删除后这些简历中的对应内容也会消失。` : "";
+    if (!window.confirm(`删除「${entry.label}」及全部 ${entry.versions.length} 种写法？${usage}此操作不可撤销。`)) return;
+    await onDeleteExperience();
+  };
+
+  const activeTabClass = "flex items-center gap-1 rounded-lg bg-ink pl-3 pr-1.5 py-1.5 text-sm text-white";
+  const iconButton = "rounded p-0.5 text-white/70 transition-colors hover:bg-white/15 hover:text-white";
+
   return (
     <article className="glass-panel rounded-2xl p-4 sm:p-5">
-      <h2 className="text-sm font-semibold text-ink">可用写法</h2>
-      <div role="group" aria-label="切换写法" className="mt-3 flex flex-wrap gap-2">
-        {entry.versions.map((version) => <button key={version.id} type="button" aria-pressed={current.id === version.id} onClick={() => { setVersionId(version.id); setDraft(null); }} className={`rounded-lg px-3 py-1.5 text-sm ${current.id === version.id ? "bg-ink text-white" : "glass-control text-ink-soft"}`}>{version.name}</button>)}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink">可用写法</h2>
+        <span className="text-xs text-ink-muted">同一段经历的不同表达版本，制作简历时可选其一</span>
+      </div>
+      <div role="group" aria-label="切换写法" className="mt-3 flex flex-wrap items-center gap-2">
+        {entry.versions.map((version) => current.id === version.id ? (
+          renaming ? (
+            <input key={version.id} autoFocus value={renameValue} aria-label="写法名称"
+              className="glass-control rounded-lg px-3 py-1.5 text-sm text-ink"
+              onChange={(event) => setRenameValue(event.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void commitRename();
+                if (event.key === "Escape") setRenaming(false);
+              }} />
+          ) : (
+            <span key={version.id} className={activeTabClass}>
+              <button type="button" aria-pressed="true" onClick={() => switchVersion(version.id)}>{version.name}</button>
+              <button type="button" aria-label="重命名写法" className={iconButton} onClick={() => { setRenameValue(version.name); setRenaming(true); }}><Pencil size={13} aria-hidden /></button>
+              {entry.versions.length > 1 && <button type="button" aria-label="删除写法" className={iconButton} onClick={() => void deletePhrasing()}><X size={13} aria-hidden /></button>}
+            </span>
+          )
+        ) : (
+          <button key={version.id} type="button" aria-pressed="false" onClick={() => switchVersion(version.id)} className="glass-control rounded-lg px-3 py-1.5 text-sm text-ink-soft">{version.name}</button>
+        ))}
+        <button type="button" aria-label="新建写法" title="以当前写法为底本新建" onClick={() => void createPhrasing()} className="glass-control flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-ink-soft hover:text-ink"><Plus size={14} aria-hidden />新写法</button>
       </div>
       {draft ? (
         <div className="mt-4">
@@ -235,6 +376,9 @@ function ExperienceCard({ entry, busy, onUpdateVersion }: {
           </div>
         </>
       )}
+      <div className="mt-5 border-t border-line/60 pt-3">
+        <button type="button" disabled={busy} onClick={() => void deleteExperience()} className="text-xs text-red-500/90 transition-colors hover:text-red-600 disabled:opacity-50">删除这段经历</button>
+      </div>
     </article>
   );
 }
