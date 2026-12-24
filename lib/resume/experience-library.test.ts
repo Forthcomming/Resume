@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachLibraryExperience, createExperiencePatch, defaultExperienceVersion, listExperiences, updateExperienceVersion } from "./experience-library";
+import { attachLibraryExperience, countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renamePhrasingPatch, updateExperienceVersion } from "./experience-library";
 import { emptyWorkEntry } from "./content";
 import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, parseSharedSectionLibrary, projectStoreFromLibraryAndAssembly, splitStoreToLibraryAndAssembly } from "./shared-library";
 import { composeFromSectionSubVersions, deleteEntryModule } from "./versions";
@@ -166,5 +166,64 @@ describe("experience library", () => {
   it("returns null when updating a missing experience or phrasing", () => {
     const library = createExperiencePatch("work", "字节跳动", "产品", ["要点"]);
     expect(updateExperienceVersion(library, "work", "missing", "missing", emptyWorkEntry())).toBeNull();
+  });
+
+  it("creates a phrasing copied from the base version without mutating the library", () => {
+    const library = createExperiencePatch("work", "字节跳动", "产品实习生", ["完整要点"], { startDate: "2024-06", endDate: "2024-09" });
+    const [experience] = listExperiences(library);
+    const base = library.entrySections.work.entries[experience.id].versions[0];
+    const before = JSON.parse(JSON.stringify(library));
+
+    const patch = createPhrasingPatch(library, "work", experience.id, base.id, "数据视角");
+
+    expect(library).toEqual(before);
+    const versions = patch?.entrySections.work.entries[experience.id].versions;
+    expect(versions).toHaveLength(2);
+    expect(versions?.[0].id).toBe(base.id);
+    const created = versions?.[1];
+    expect(created?.id).not.toBe(base.id);
+    expect(created?.name).toBe("数据视角");
+    expect(created?.content).toEqual(base.content);
+    expect(createPhrasingPatch(library, "work", experience.id, "missing", "x")).toBeNull();
+  });
+
+  it("renames a phrasing without touching other phrasings", () => {
+    const library = createExperiencePatch("work", "字节跳动", "产品实习生", ["完整要点"]);
+    const [experience] = listExperiences(library);
+    const base = library.entrySections.work.entries[experience.id].versions[0];
+    const withSecond = createPhrasingPatch(library, "work", experience.id, base.id, "数据视角")!;
+
+    const patch = renamePhrasingPatch(withSecond, "work", experience.id, base.id, "产品视角");
+
+    const versions = patch?.entrySections.work.entries[experience.id].versions;
+    expect(versions?.map((version) => version.name)).toEqual(["产品视角", "数据视角"]);
+    expect(versions?.[0].content).toEqual(base.content);
+    expect(renamePhrasingPatch(withSecond, "work", experience.id, base.id, "  ")).toBeNull();
+  });
+
+  it("deletes an experience from the library immutably", () => {
+    const workPatch = createExperiencePatch("work", "字节跳动", "产品", ["要点"]);
+    const projectPatch = createExperiencePatch("project", "壁纸", "负责人", ["设计"]);
+    const merged = mergeSharedLibraryPreferIncoming(workPatch, projectPatch);
+    const [workExperience] = listExperiences(workPatch);
+    const before = JSON.parse(JSON.stringify(merged));
+
+    const next = deleteExperienceFromLibrary(merged, "work", workExperience.id);
+
+    expect(merged).toEqual(before);
+    expect(next.entrySections.work.entries[workExperience.id]).toBeUndefined();
+    expect(Object.keys(next.entrySections.project.entries)).toHaveLength(1);
+  });
+
+  it("counts only assemblies where the experience is enabled", () => {
+    const enabled = emptyResumeAssemblyConfig();
+    enabled.entrySections.work.order = ["entry-1"];
+    enabled.entrySections.work.entries["entry-1"] = { enabled: true, activeVersionId: "v1" };
+    const disabled = emptyResumeAssemblyConfig();
+    disabled.entrySections.work.order = ["entry-1"];
+    disabled.entrySections.work.entries["entry-1"] = { enabled: false, activeVersionId: "v1" };
+
+    expect(countExperienceUsage([enabled, disabled, emptyResumeAssemblyConfig()], "work", "entry-1")).toBe(1);
+    expect(countExperienceUsage([enabled], "project", "entry-1")).toBe(0);
   });
 });

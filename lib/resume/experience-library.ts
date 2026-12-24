@@ -165,6 +165,80 @@ export function updateExperienceVersion(
   return patch;
 }
 
+function newVersionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `v-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function entryVersions(library: SharedSectionLibrary, section: EntrySectionId, entryId: string) {
+  return library.entrySections[section].entries[entryId]?.versions;
+}
+
+/** Patch that adds a phrasing copied from the base version's full content. */
+export function createPhrasingPatch(
+  library: SharedSectionLibrary,
+  section: EntrySectionId,
+  entryId: string,
+  baseVersionId: string,
+  name: string
+): SharedSectionLibrary | null {
+  const versions = entryVersions(library, section, entryId);
+  const base = versions?.find((version) => version.id === baseVersionId);
+  if (!versions || !base) return null;
+  const created = {
+    ...jsonClone(base),
+    id: newVersionId(),
+    name,
+    createdAt: new Date().toISOString(),
+    createdBy: "user" as const,
+  };
+  const patch = emptySharedSectionLibrary();
+  patch.entrySections[section].entries[entryId] = {
+    versions: [...jsonClone(versions), created],
+  } as never;
+  return patch;
+}
+
+/** Patch that renames one phrasing; other phrasings are carried unchanged. */
+export function renamePhrasingPatch(
+  library: SharedSectionLibrary,
+  section: EntrySectionId,
+  entryId: string,
+  versionId: string,
+  name: string
+): SharedSectionLibrary | null {
+  const trimmed = name.trim();
+  const versions = entryVersions(library, section, entryId);
+  if (!trimmed || !versions?.some((version) => version.id === versionId)) return null;
+  const patch = emptySharedSectionLibrary();
+  patch.entrySections[section].entries[entryId] = {
+    versions: versions.map((version) =>
+      version.id === versionId ? { ...jsonClone(version), name: trimmed } : jsonClone(version)
+    ),
+  } as never;
+  return patch;
+}
+
+/** Full-library transform: remove the experience entirely. */
+export function deleteExperienceFromLibrary(
+  library: SharedSectionLibrary,
+  section: EntrySectionId,
+  entryId: string
+): SharedSectionLibrary {
+  const next = jsonClone(library);
+  delete next.entrySections[section].entries[entryId];
+  return next;
+}
+
+/** Count assemblies where this experience is enabled (would lose content on delete). */
+export function countExperienceUsage(
+  assemblies: readonly { entrySections: Record<EntrySectionId, { entries: Record<string, { enabled: boolean }> }> }[],
+  section: EntrySectionId,
+  entryId: string
+): number {
+  return assemblies.filter((assembly) => assembly.entrySections[section]?.entries[entryId]?.enabled).length;
+}
+
 /** Blank assembly that already shows the chosen library experiences. */
 export function assemblyWithLibraryExperiences(
   library: SharedSectionLibrary,
