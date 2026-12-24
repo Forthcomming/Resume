@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Briefcase, ChevronRight, Folder, Pencil, Plus, Search, X } from "lucide-react";
 import { replaceExperienceLibrary, saveExperiencePatch } from "@/app/experiences/actions";
 import { ConfirmDialog } from "@/components/experiences/ConfirmDialog";
+import { NoticeToast, type Notice } from "@/components/experiences/NoticeToast";
 import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
 import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
@@ -45,16 +46,16 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
 
   useEffect(() => {
     setCreating(false);
-    setNotice("");
+    setNotice(null);
   }, [experienceId, projectId]);
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 4000);
+    const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -76,12 +77,12 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
       writeLocalSharedLibrary(updated);
       setLibrary(library ? mergeSharedLibraryPreferIncoming(library, updated) : updated);
     } catch {
-      setNotice("保存失败，请检查浏览器存储空间后重试。");
+      setNotice({ text: "保存失败，请检查浏览器存储空间后重试。", tone: "error" });
       setBusy(false);
       return false;
     }
     const result = await saveExperiencePatch(patch).catch(() => "error");
-    setNotice(result === "error" ? "已保存到本机，云端同步失败。" : successMessage);
+    setNotice(result === "error" ? { text: "已保存到本机，云端同步失败。", tone: "error" } : { text: successMessage, tone: "success" });
     setBusy(false);
     return true;
   }
@@ -93,12 +94,12 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
       writeLocalSharedLibrary(next);
       setLibrary(next);
     } catch {
-      setNotice("保存失败，请检查浏览器存储空间后重试。");
+      setNotice({ text: "保存失败，请检查浏览器存储空间后重试。", tone: "error" });
       setBusy(false);
       return false;
     }
     const result = await replaceExperienceLibrary(next).catch(() => "error");
-    setNotice(result === "error" ? "已保存到本机，云端同步失败。" : successMessage);
+    setNotice(result === "error" ? { text: "已保存到本机，云端同步失败。", tone: "error" } : { text: successMessage, tone: "success" });
     setBusy(false);
     return true;
   }
@@ -130,7 +131,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     try {
       next = removeEntryVersionFromLibrary(library, section, entryId, versionId, localAssemblies().map(({ assembly }) => assembly));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "删除失败，请稍后重试。");
+      setNotice({ text: error instanceof Error ? error.message : "删除失败，请稍后重试。", tone: "error" });
       return false;
     }
     return saveFull(next, "写法已删除。");
@@ -193,7 +194,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
         <Search aria-hidden size={15} className="pointer-events-none absolute left-3 top-3 text-ink-muted" />
         <input className={`${control} pl-9`} aria-label="搜索经历" placeholder="搜索公司、项目或经历要点" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>}
-      {notice && <p className={`mt-3 text-sm ${notice.includes("失败") ? "text-red-600" : "text-ink-soft"}`} role="status">{notice}</p>}
+      <NoticeToast notice={notice} />
       {creating && !detail && <CreateExperienceForm busy={busy} onCancel={() => setCreating(false)} onCreate={create} />}
       {detail ? <div className="mt-6">
         <ExperienceCard key={`${detail.section}:${detail.id}`} entry={detail} busy={busy}
