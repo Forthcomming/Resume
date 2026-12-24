@@ -165,46 +165,6 @@ export function updateExperienceVersion(
   return patch;
 }
 
-function appendBulletsToVersions<T extends { bullets: string[] }>(
-  versions: EntryVersion<T>[],
-  bullets: string[]
-): EntryVersion<T>[] {
-  const additions = bullets.map((bullet) => bullet.trim()).filter(Boolean);
-  return versions.map((version) => {
-    const seen = new Set(version.content.bullets.map((bullet) => bullet.trim()));
-    const uniqueAdditions = additions.filter((bullet) => {
-      if (seen.has(bullet)) return false;
-      seen.add(bullet);
-      return true;
-    });
-    return {
-      ...version,
-      content: {
-        ...version.content,
-        bullets: [...version.content.bullets, ...uniqueAdditions],
-      },
-    };
-  });
-}
-
-export function addExperienceNotes(library: SharedSectionLibrary, section: EntrySectionId, id: string, bullets: string[]) {
-  const patch = emptySharedSectionLibrary();
-  if (section === "work") {
-    const entry = library.entrySections.work.entries[id];
-    if (!entry || entry.versions.length === 0) return null;
-    patch.entrySections.work.entries[id] = {
-      versions: appendBulletsToVersions(entry.versions, bullets),
-    };
-  } else {
-    const entry = library.entrySections.project.entries[id];
-    if (!entry || entry.versions.length === 0) return null;
-    patch.entrySections.project.entries[id] = {
-      versions: appendBulletsToVersions(entry.versions, bullets),
-    };
-  }
-  return patch;
-}
-
 /** Blank assembly that already shows the chosen library experiences. */
 export function assemblyWithLibraryExperiences(
   library: SharedSectionLibrary,

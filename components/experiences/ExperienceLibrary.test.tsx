@@ -42,6 +42,6 @@ describe("ExperienceLibrary page", () => {
     expect(html).toContain("实习 · 2024.06 – 至今");
     expect(html).toContain("可用写法");
     expect(html).toContain("编辑当前写法");
-    expect(html).toContain("补充要点");
+    expect(html).not.toContain("补充要点");
   });
 });
