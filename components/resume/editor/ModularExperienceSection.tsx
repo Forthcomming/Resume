@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Briefcase, ChevronRight, FolderKanban, GripVertical, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
-import { BulletList, SummaryField, TagInput, TextField } from "./forms/fields";
-import { DateRangeField } from "./forms/DateRangeField";
+import { ProjectEntryFields, WorkEntryFields } from "./forms/EntryFields";
 import { SectionVersionModal } from "./SectionVersionModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditableSectionTitle } from "./EditableSectionTitle";
@@ -219,9 +218,9 @@ export function ModularExperienceSection({
               {expanded ? (
                 <div id={`entry-body-${entryId}`} className="mt-3 border-t border-ink-soft/10 pt-3">
                   {sectionId === "work" ? (
-                    <WorkFields entry={active.content as WorkEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, next))} />
+                    <WorkEntryFields entry={active.content as WorkEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, next))} />
                   ) : (
-                    <ProjectFields entry={active.content as ProjectEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, next))} />
+                    <ProjectEntryFields entry={active.content as ProjectEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, next))} />
                   )}
                   <div className="mt-4 flex justify-end">
                     <button type="button" onClick={() => setRemoveEntryConfirm({ entryId, label })} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] text-ink-muted hover:bg-red-50 hover:text-red-600"><Trash2 size={12} />从当前简历移除</button>
@@ -256,10 +255,3 @@ export function ModularExperienceSection({
   );
 }
 
-function WorkFields({ entry, onChange }: { entry: WorkEntry; onChange: (value: WorkEntry) => void }) {
-  return <><div className="grid grid-cols-2 gap-3"><TextField label="公司" value={entry.company} onChange={(company) => onChange({ ...entry, company })} /><TextField label="职位" value={entry.title} onChange={(title) => onChange({ ...entry, title })} /><TextField label="工作地点" value={entry.location} onChange={(location) => onChange({ ...entry, location })} /><div className="col-span-2"><DateRangeField startDate={entry.startDate} endDate={entry.endDate} onChange={(startDate, endDate) => onChange({ ...entry, startDate, endDate })} /></div></div><div className="mt-3"><SummaryField label="总结句" value={entry.summary ?? ""} onChange={(summary) => onChange({ ...entry, summary })} /></div><div className="mt-3"><BulletList label="工作内容" bullets={entry.bullets} onChange={(bullets) => onChange({ ...entry, bullets })} /></div></>;
-}
-
-function ProjectFields({ entry, onChange }: { entry: ProjectEntry; onChange: (value: ProjectEntry) => void }) {
-  return <><div className="grid grid-cols-2 gap-3"><TextField label="项目名称" value={entry.name} onChange={(name) => onChange({ ...entry, name })} /><TextField label="角色" value={entry.role} onChange={(role) => onChange({ ...entry, role })} /><div className="col-span-2"><DateRangeField startDate={entry.startDate} endDate={entry.endDate} onChange={(startDate, endDate) => onChange({ ...entry, startDate, endDate })} /></div><div className="col-span-2"><TextField label="链接" value={entry.link} onChange={(link) => onChange({ ...entry, link })} /></div></div><div className="mt-3"><TagInput label="技术栈" tags={entry.techStack} onChange={(techStack) => onChange({ ...entry, techStack })} /></div><div className="mt-3"><SummaryField label="总结句" value={entry.summary ?? ""} onChange={(summary) => onChange({ ...entry, summary })} /></div><div className="mt-3"><BulletList label="项目描述" bullets={entry.bullets} onChange={(bullets) => onChange({ ...entry, bullets })} /></div></>;
-}

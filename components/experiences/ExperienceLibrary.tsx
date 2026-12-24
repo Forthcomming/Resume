@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Briefcase, ChevronRight, Folder, Plus, Search } from "lucide-react";
 import { saveExperiencePatch } from "@/app/experiences/actions";
+import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
+import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
-import { addExperienceNotes, createExperiencePatch, defaultExperienceVersion, listExperiences } from "@/lib/resume/experience-library";
+import { addExperienceNotes, createExperiencePatch, defaultExperienceVersion, listExperiences, updateExperienceVersion } from "@/lib/resume/experience-library";
 import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
+import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
 import { mergeSharedLibraryPreferIncoming, type SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { migrateLegacyStoresForResumeIds, readLocalSharedLibrary, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
 
@@ -75,15 +78,15 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     return true;
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const section = data.get("section") === "project" ? "project" : "work";
-    const label = String(data.get("label") ?? "").trim();
+  async function create(draft: CreateExperienceDraft) {
+    const label = draft.label.trim();
     if (!label) return;
-    const role = String(data.get("role") ?? "").trim();
-    const bullets = String(data.get("bullets") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-    if (await save(createExperiencePatch(section, label, role, bullets), "经历素材已创建。")) setCreating(false);
+    const bullets = draft.bulletsText.split("\n").map((line) => line.trim()).filter(Boolean);
+    const patch = createExperiencePatch(draft.section, label, draft.role.trim(), bullets, {
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+    });
+    if (await save(patch, "经历素材已创建。")) setCreating(false);
   }
 
   const entries = library ? listExperiences(library) : [];
@@ -118,23 +121,16 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
         <input className={`${control} pl-9`} aria-label="搜索经历" placeholder="搜索公司、项目或经历要点" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>}
       {notice && <p className={`mt-3 text-sm ${notice.includes("失败") ? "text-red-600" : "text-ink-soft"}`} role="status">{notice}</p>}
-      {creating && !detail && (
-        <form onSubmit={create} className="glass-panel mt-5 grid gap-3 rounded-2xl p-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm text-ink-soft">素材类型<select name="section" className={control}><option value="work">实习</option><option value="project">项目</option></select></label>
-          <label className="space-y-1 text-sm text-ink-soft">公司或项目名称<input required name="label" autoFocus className={control} /></label>
-          <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">职位或角色<input name="role" className={control} /></label>
-          <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">经历要点<textarea name="bullets" rows={3} className={control} placeholder="每行写一条做过的事或取得的结果" /></label>
-          <div className="flex justify-end gap-3 sm:col-span-2">
-            <button type="button" onClick={() => setCreating(false)} className="px-3 text-sm text-ink-soft">取消</button>
-            <button type="submit" disabled={busy} className={primary}>保存素材</button>
-          </div>
-        </form>
-      )}
+      {creating && !detail && <CreateExperienceForm busy={busy} onCancel={() => setCreating(false)} onCreate={create} />}
       {detail ? <div className="mt-6">
         <ExperienceCard key={`${detail.section}:${detail.id}`} entry={detail} busy={busy} onAddNotes={async (bullets) => {
           if (!library) return false;
           const patch = addExperienceNotes(library, detail.section, detail.id, bullets);
           return patch ? save(patch, "要点已补充，使用这段经历的简历会同步更新。") : false;
+        }} onUpdateVersion={async (versionId, content) => {
+          if (!library) return false;
+          const patch = updateExperienceVersion(library, detail.section, detail.id, versionId, content);
+          return patch ? save(patch, "写法已保存，使用这段经历的简历会同步更新。") : false;
         }} />
       </div> : <div className="mt-5 space-y-3">
         {visibleEntries.map((entry) => <ExperienceLink key={`${entry.section}:${entry.id}`} entry={entry} href={entry.section === "work" ? experienceHref(entry.id) : experienceHref(undefined, entry.id)} />)}
@@ -145,6 +141,46 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
         )}
       </div>}
     </main>
+  );
+}
+
+type CreateExperienceDraft = {
+  section: "work" | "project";
+  label: string;
+  role: string;
+  bulletsText: string;
+  startDate: string;
+  endDate: string;
+};
+
+function CreateExperienceForm({ busy, onCancel, onCreate }: {
+  busy: boolean;
+  onCancel: () => void;
+  onCreate: (draft: CreateExperienceDraft) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<CreateExperienceDraft>({
+    section: "work",
+    label: "",
+    role: "",
+    bulletsText: "",
+    startDate: "",
+    endDate: "",
+  });
+  const update = <K extends keyof CreateExperienceDraft>(key: K, value: CreateExperienceDraft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); void onCreate(draft); }} className="glass-panel mt-5 grid gap-3 rounded-2xl p-4 sm:grid-cols-2">
+      <label className="space-y-1 text-sm text-ink-soft">素材类型<select value={draft.section} onChange={(event) => update("section", event.target.value === "project" ? "project" : "work")} className={control}><option value="work">实习</option><option value="project">项目</option></select></label>
+      <label className="space-y-1 text-sm text-ink-soft">公司或项目名称<input required value={draft.label} onChange={(event) => update("label", event.target.value)} autoFocus className={control} /></label>
+      <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">职位或角色<input value={draft.role} onChange={(event) => update("role", event.target.value)} className={control} /></label>
+      <div className="sm:col-span-2"><DateRangeField label="时间" startDate={draft.startDate} endDate={draft.endDate} onChange={(startDate, endDate) => setDraft((current) => ({ ...current, startDate, endDate }))} /></div>
+      <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">经历要点<textarea value={draft.bulletsText} onChange={(event) => update("bulletsText", event.target.value)} rows={3} className={control} placeholder="每行写一条做过的事或取得的结果" /></label>
+      <div className="flex justify-end gap-3 sm:col-span-2">
+        <button type="button" onClick={onCancel} className="px-3 text-sm text-ink-soft">取消</button>
+        <button type="submit" disabled={busy} className={primary}>保存素材</button>
+      </div>
+    </form>
   );
 }
 
@@ -160,35 +196,63 @@ function ExperienceLink({ entry, href }: { entry: Experience; href: string }) {
   </Link>;
 }
 
-function ExperienceCard({ entry, busy, onAddNotes }: {
+function ExperienceCard({ entry, busy, onAddNotes, onUpdateVersion }: {
   entry: ReturnType<typeof listExperiences>[number];
   busy: boolean;
   onAddNotes: (bullets: string[]) => Promise<boolean>;
+  onUpdateVersion: (versionId: string, content: WorkEntry | ProjectEntry) => Promise<boolean>;
 }) {
   const [versionId, setVersionId] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [addingNotes, setAddingNotes] = useState(false);
+  const [draft, setDraft] = useState<WorkEntry | ProjectEntry | null>(null);
   const current = entry.versions.find((version) => version.id === versionId) ?? defaultExperienceVersion(entry.versions);
   if (!current) return null;
+
+  const startEditing = () => {
+    setAddingNotes(false);
+    setDraft(JSON.parse(JSON.stringify(current.content)) as WorkEntry | ProjectEntry);
+  };
 
   return (
     <article className="glass-panel rounded-2xl p-4 sm:p-5">
       <h2 className="text-sm font-semibold text-ink">可用写法</h2>
       <div role="group" aria-label="切换写法" className="mt-3 flex flex-wrap gap-2">
-        {entry.versions.map((version) => <button key={version.id} type="button" aria-pressed={current.id === version.id} onClick={() => { setVersionId(version.id); setEditing(false); }} className={`rounded-lg px-3 py-1.5 text-sm ${current.id === version.id ? "bg-ink text-white" : "glass-control text-ink-soft"}`}>{version.name}</button>)}
+        {entry.versions.map((version) => <button key={version.id} type="button" aria-pressed={current.id === version.id} onClick={() => { setVersionId(version.id); setAddingNotes(false); setDraft(null); }} className={`rounded-lg px-3 py-1.5 text-sm ${current.id === version.id ? "bg-ink text-white" : "glass-control text-ink-soft"}`}>{version.name}</button>)}
       </div>
-      {current.role && <p className="mt-3 text-xs text-ink-muted">{current.role}</p>}
-      {current.content.summary && <p className="mt-3 text-sm text-ink-soft">{parseInlineBoldSegments(current.content.summary).map(({ value }) => value).join("")}</p>}
-      {current.content.bullets.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{current.content.bullets.filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bulletText(bullet)).map(({ value }) => value).join("")}</li>)}</ul>}
-      {editing ? (
-        <form className="mt-3 space-y-2" onSubmit={async (event) => {
-          event.preventDefault();
-          const bullets = String(new FormData(event.currentTarget).get("notes") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-          if (bullets.length && await onAddNotes(bullets)) setEditing(false);
-        }}>
-          <label className="block space-y-1 text-sm text-ink-soft">新增要点<textarea autoFocus name="notes" required rows={3} className={control} placeholder="每行一条，补充到这段经历；使用这段经历的简历会同步看到" /></label>
-          <div className="flex gap-3"><button type="submit" className={primary} disabled={busy}>保存要点</button><button type="button" className="text-sm text-ink-muted" onClick={() => setEditing(false)}>取消</button></div>
-        </form>
-      ) : <button type="button" className="mt-3 text-sm font-medium text-landing-cta" onClick={() => setEditing(true)}>补充要点</button>}
+      {draft ? (
+        <div className="mt-4">
+          {entry.section === "work" ? (
+            <WorkEntryFields entry={draft as WorkEntry} onChange={(next) => setDraft(next)} />
+          ) : (
+            <ProjectEntryFields entry={draft as ProjectEntry} onChange={(next) => setDraft(next)} />
+          )}
+          <p className="mt-3 rounded-xl bg-fog-soft px-3 py-2 text-xs leading-relaxed text-ink-muted">公司/项目、角色、时间等事实会同步到这段经历的所有写法；总结句和要点只保存到当前写法。</p>
+          <div className="mt-3 flex gap-3">
+            <button type="button" className={primary} disabled={busy} onClick={async () => { if (await onUpdateVersion(current.id, draft)) setDraft(null); }}>保存写法</button>
+            <button type="button" className="text-sm text-ink-muted" onClick={() => setDraft(null)}>取消</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {current.role && <p className="mt-3 text-xs text-ink-muted">{current.role}</p>}
+          {current.content.summary && <p className="mt-3 text-sm text-ink-soft">{parseInlineBoldSegments(current.content.summary).map(({ value }) => value).join("")}</p>}
+          {current.content.bullets.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{current.content.bullets.filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bulletText(bullet)).map(({ value }) => value).join("")}</li>)}</ul>}
+          <div className="mt-3 flex gap-4">
+            <button type="button" className="text-sm font-medium text-landing-cta" onClick={startEditing}>编辑当前写法</button>
+            {!addingNotes && <button type="button" className="text-sm font-medium text-landing-cta" onClick={() => setAddingNotes(true)}>补充要点</button>}
+          </div>
+          {addingNotes && (
+            <form className="mt-3 space-y-2" onSubmit={async (event) => {
+              event.preventDefault();
+              const bullets = String(new FormData(event.currentTarget).get("notes") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+              if (bullets.length && await onAddNotes(bullets)) setAddingNotes(false);
+            }}>
+              <label className="block space-y-1 text-sm text-ink-soft">新增要点<textarea autoFocus name="notes" required rows={3} className={control} placeholder="每行一条，补充到这段经历；使用这段经历的简历会同步看到" /></label>
+              <div className="flex gap-3"><button type="submit" className={primary} disabled={busy}>保存要点</button><button type="button" className="text-sm text-ink-muted" onClick={() => setAddingNotes(false)}>取消</button></div>
+            </form>
+          )}
+        </>
+      )}
     </article>
   );
 }
