@@ -36,7 +36,7 @@ npm run lint
 - 主闭环可用：dashboard、编辑器、板块版本、PDF、JD-check；平台统一 Key + 基础限流已收口
 - 分支 `cursor/section-sub-versions`；固定校招预览、最小单测、DeepSeek 调用层与编辑器 hook 已收口
 - `@supabase/supabase-js` 最低 `2.110.5`，用于规避 middleware 的 Edge Runtime `process.version` 构建警告
-- 2026-12-16 核心收敛已落地（spec `docs/superpowers/specs/2026-12-15-core-simplification-design.md`，文件本身是双重编码乱码，需 GBK→UTF-8 解码阅读）：编辑器左侧折叠列表 + 平铺写法标签、关联提示/取消关联、切换可撤销；AI/JD 入口已移出编辑器（代码与路由保留）
+- 2026-12-16 核心收敛已落地（spec `docs/superpowers/specs/2026-12-15-core-simplification-design.md`，文件本身是双重编码乱码，需 GBK→UTF-8 解码阅读）：编辑器左侧折叠列表 + 平铺写法标签、关联提示/取消关联、切换可撤销；AI 行内入口仍保持收敛，JD 定制入口已在编辑器底部与 dashboard 卡片菜单恢复
 - `redcowork-demo/` 是独立 Vite 项目，已在 `tsconfig.json` 与 `vitest.config.ts` 中排除
 - 2026-12-19 经历写法全量副本化已落地（plan `docs/superpowers/plans/2026-12-19-entry-full-copy-phrasings.md`）：facts/variant 拆分已消灭，每种写法存完整 entry；旧数据读取时无损幂等迁移；编辑器表单全平铺无后缀
 - 落地页首屏粒子开场为会话级播放：同一浏览器会话刷新或回到首页不重复播放粒子开场
