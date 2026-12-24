@@ -219,6 +219,28 @@ export function renamePhrasingPatch(
   return patch;
 }
 
+/** Patch that renames the experience identity (company/project) across every phrasing. */
+export function renameExperiencePatch(
+  library: SharedSectionLibrary,
+  section: EntrySectionId,
+  entryId: string,
+  name: string
+): SharedSectionLibrary | null {
+  const trimmed = name.trim();
+  const versions = entryVersions(library, section, entryId);
+  if (!trimmed || !versions) return null;
+  const patch = emptySharedSectionLibrary();
+  patch.entrySections[section].entries[entryId] = {
+    versions: versions.map((version) => ({
+      ...jsonClone(version),
+      content: section === "work"
+        ? { ...version.content, company: trimmed }
+        : { ...version.content, name: trimmed },
+    })),
+  } as never;
+  return patch;
+}
+
 /** Full-library transform: remove the experience entirely. */
 export function deleteExperienceFromLibrary(
   library: SharedSectionLibrary,

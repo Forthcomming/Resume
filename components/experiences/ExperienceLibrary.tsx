@@ -10,7 +10,7 @@ import { NoticeToast, type Notice } from "@/components/experiences/NoticeToast";
 import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
 import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
-import { countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renamePhrasingPatch, updateExperienceVersion } from "@/lib/resume/experience-library";
+import { countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renameExperiencePatch, renamePhrasingPatch, updateExperienceVersion } from "@/lib/resume/experience-library";
 import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
@@ -47,10 +47,13 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [renamingExp, setRenamingExp] = useState(false);
+  const [renameExpValue, setRenameExpValue] = useState("");
 
   useEffect(() => {
     setCreating(false);
     setNotice(null);
+    setRenamingExp(false);
   }, [experienceId, projectId]);
 
   useEffect(() => {
@@ -152,6 +155,12 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     return saved;
   }
 
+  async function renameExperience(section: "work" | "project", entryId: string, name: string) {
+    if (!library) return false;
+    const patch = renameExperiencePatch(library, section, entryId, name);
+    return patch ? save(patch, "名称已修改，所有写法同步更新。") : false;
+  }
+
   async function create(draft: CreateExperienceDraft) {
     const label = draft.label.trim();
     if (!label) return;
@@ -185,7 +194,36 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
       )}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-ink">{detail ? entryTitle(detail) : "我的经历"}</h1>
+          {detail && renamingExp ? (
+            <input
+              autoFocus
+              aria-label="经历名称"
+              value={renameExpValue}
+              className="glass-control rounded-xl px-3 py-1.5 text-[18px] font-semibold text-ink"
+              onChange={(event) => setRenameExpValue(event.target.value)}
+              onBlur={() => {
+                setRenamingExp(false);
+                if (renameExpValue.trim() && renameExpValue.trim() !== detail.label) void renameExperience(detail.section, detail.id, renameExpValue);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") setRenamingExp(false);
+              }} />
+          ) : (
+            <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink">
+              {detail ? entryTitle(detail) : "我的经历"}
+              {detail && (
+                <button
+                  type="button"
+                  aria-label="重命名经历"
+                  title="修改名称，对所有写法生效"
+                  onClick={() => { setRenameExpValue(detail.label); setRenamingExp(true); }}
+                  className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-fog-soft hover:text-ink">
+                  <Pencil size={15} aria-hidden />
+                </button>
+              )}
+            </h1>
+          )}
           <p className="mt-1 text-sm text-ink-muted">{headerSubtitle}</p>
         </div>
         {!detail && <button type="button" className={`${primary} shrink-0 whitespace-nowrap`} onClick={() => setCreating(true)}><Plus size={16} />记录经历</button>}
@@ -412,11 +450,11 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
       {draft ? (
         <div className="mt-4">
           {entry.section === "work" ? (
-            <WorkEntryFields entry={draft as WorkEntry} onChange={(next) => setDraft(next)} />
+            <WorkEntryFields entry={draft as WorkEntry} onChange={(next) => setDraft(next)} identityLocked />
           ) : (
-            <ProjectEntryFields entry={draft as ProjectEntry} onChange={(next) => setDraft(next)} />
+            <ProjectEntryFields entry={draft as ProjectEntry} onChange={(next) => setDraft(next)} identityLocked />
           )}
-          <p className="mt-3 rounded-xl bg-fog-soft px-3 py-2 text-xs leading-relaxed text-ink-muted">公司/项目名称会同步到这段经历的所有写法；其余内容只保存到当前写法。</p>
+          <p className="mt-3 rounded-xl bg-fog-soft px-3 py-2 text-xs leading-relaxed text-ink-muted">修改只保存到当前写法；{entry.section === "work" ? "公司" : "项目"}名称是所有写法的共同身份，在标题旁的按钮修改。</p>
           <div className="mt-3 flex gap-3">
             <button type="button" className={primary} disabled={busy} onClick={async () => { if (await onUpdateVersion(current.id, draft)) setDraft(null); }}>保存写法</button>
             <button type="button" className="text-sm text-ink-muted" onClick={() => setDraft(null)}>取消</button>

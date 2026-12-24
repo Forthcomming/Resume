@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachLibraryExperience, countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renamePhrasingPatch, updateExperienceVersion } from "./experience-library";
+import { attachLibraryExperience, countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renameExperiencePatch, renamePhrasingPatch, updateExperienceVersion } from "./experience-library";
 import { emptyWorkEntry } from "./content";
 import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, parseSharedSectionLibrary, projectStoreFromLibraryAndAssembly, splitStoreToLibraryAndAssembly } from "./shared-library";
 import { composeFromSectionSubVersions, deleteEntryModule } from "./versions";
@@ -213,6 +213,20 @@ describe("experience library", () => {
     expect(merged).toEqual(before);
     expect(next.entrySections.work.entries[workExperience.id]).toBeUndefined();
     expect(Object.keys(next.entrySections.project.entries)).toHaveLength(1);
+  });
+
+  it("renames the experience identity across every phrasing", () => {
+    const library = createExperiencePatch("work", "字节跳动", "产品实习生", ["完整要点"]);
+    const [experience] = listExperiences(library);
+    const base = library.entrySections.work.entries[experience.id].versions[0];
+    const withSecond = createPhrasingPatch(library, "work", experience.id, base.id, "数据视角")!;
+
+    const patch = renameExperiencePatch(withSecond, "work", experience.id, "  字节跳动（国际） ");
+
+    const versions = patch?.entrySections.work.entries[experience.id].versions;
+    expect(versions?.map((version) => version.content.company)).toEqual(["字节跳动（国际）", "字节跳动（国际）"]);
+    expect(versions?.[0].content.bullets).toEqual(["完整要点"]);
+    expect(renameExperiencePatch(withSecond, "work", experience.id, " ")).toBeNull();
   });
 
   it("counts only assemblies where the experience is enabled", () => {
