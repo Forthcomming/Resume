@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReferenceResumeContent } from "./ReferenceResumeContent";
-import { emptyResumeContent, emptyWorkEntry } from "@/lib/resume/content";
+import { emptyResumeContent, emptyProjectEntry, emptyWorkEntry } from "@/lib/resume/content";
 
 describe("ReferenceResumeContent inline bold", () => {
   it("renders explicit inline bold in entry summaries", () => {
@@ -58,5 +58,31 @@ describe("ReferenceResumeContent inline bold", () => {
     expect(html).toContain('reference-resume-plain-line');
     // The dotted line keeps normal list rendering; exactly one plain line exists.
     expect(html.match(/reference-resume-plain-line/g)).toHaveLength(1);
+  });
+
+  it("renders the basic-info age field with the same label as the editor", () => {
+    const content = emptyResumeContent();
+    content.basic_info.birthday = "20";
+
+    const html = renderToStaticMarkup(<ReferenceResumeContent content={content} />);
+
+    expect(html).toContain("年龄：20");
+    expect(html).not.toContain("生日：20");
+  });
+
+  it("lets a long project name use the role column when no role is present", () => {
+    const content = emptyResumeContent();
+    content.project.entries = [
+      {
+        ...emptyProjectEntry(),
+        name: "小红书内容生态AI产品study深度体验报告",
+        role: "",
+      },
+    ];
+
+    const html = renderToStaticMarkup(<ReferenceResumeContent content={content} />);
+
+    expect(html).toContain("reference-resume-entry-main");
+    expect(html).not.toContain("reference-resume-entry-role");
   });
 });

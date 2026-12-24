@@ -536,7 +536,7 @@ function ProjectForm({
             </div>
           </div>
           <div className="mt-3">
-            <TagInput label="技术栈" tags={e.techStack} onChange={(techStack) => update(i, { techStack })} placeholder="如 React，回车添加" />
+            <TagInput label="技术栈" tags={e.techStack} onChange={(techStack) => update(i, { techStack })} placeholder="如 React；多个可用逗号分隔" />
           </div>
           <div className="mt-3">
             <SummaryField
@@ -589,7 +589,7 @@ function SkillsForm({
         >
           <div className="space-y-3">
             <TextField label="分类名称" value={c.label} onChange={(v) => update(i, { label: v })} placeholder="如：编程语言 / 工具" />
-            <TagInput label="技能项" tags={c.items} onChange={(items) => update(i, { items })} placeholder="输入技能后回车" />
+            <TagInput label="技能项" tags={c.items} onChange={(items) => update(i, { items })} placeholder="输入后回车，或用逗号分隔多个" />
           </div>
         </EntryCard>
       ))}

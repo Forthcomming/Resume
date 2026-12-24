@@ -359,12 +359,19 @@ export function BulletList({
   );
 }
 
+export function splitTagInput(value: string): string[] {
+  return value
+    .split(/[，,、;；\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 /** Tag/chip input: type + Enter to add, click X to remove. */
 export function TagInput({
   label,
   tags,
   onChange,
-  placeholder = "输入后回车添加",
+  placeholder = "输入后回车，或用逗号分隔多个",
 }: {
   label?: string;
   tags: string[];
@@ -374,9 +381,16 @@ export function TagInput({
   const [draft, setDraft] = useState("");
 
   const commit = () => {
-    const v = draft.trim();
-    if (!v) return;
-    if (!tags.includes(v)) onChange([...tags, v]);
+    const additions = splitTagInput(draft);
+    if (!additions.length) return;
+    const known = new Set(tags);
+    const merged = [...tags];
+    for (const item of additions) {
+      if (known.has(item)) continue;
+      known.add(item);
+      merged.push(item);
+    }
+    if (merged.length !== tags.length) onChange(merged);
     setDraft("");
   };
 

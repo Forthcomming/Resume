@@ -74,7 +74,7 @@ export function ReferenceResumeContent({
   ].filter(Boolean);
   const extras = [
     info.location && `所在地：${info.location}`,
-    info.birthday && `生日：${info.birthday}`,
+    info.birthday && `年龄：${info.birthday}`,
     info.gender && `性别：${info.gender}`,
     info.height && `身高：${info.height}`,
     info.weight && `体重：${info.weight}`,
@@ -137,10 +137,9 @@ export function ReferenceResumeContent({
           {work.entries.map((entry, index) => (
             <div className="reference-resume-inset reference-resume-experience" key={index}>
               <div className="reference-resume-work-row">
-                <span aria-hidden="true">▪</span>
-                <Emphasis text={dates(entry.startDate, entry.endDate)} />
-                <span><Emphasis text={entry.company} />{entry.location && <> · <InlineText text={entry.location} /></>}</span>
-                <Emphasis text={entry.title} />
+                <span className="reference-resume-entry-date"><Emphasis text={dates(entry.startDate, entry.endDate)} /></span>
+                <span className="reference-resume-entry-main"><Emphasis text={entry.company} />{entry.location && <> · <InlineText text={entry.location} /></>}</span>
+                {entry.title.trim() ? <span className="reference-resume-entry-role"><Emphasis text={entry.title} /></span> : null}
               </div>
               {entry.summary?.trim() && <p className="reference-resume-entry-summary"><InlineText text={entry.summary} /></p>}
               <Items items={entry.bullets} />
@@ -155,10 +154,9 @@ export function ReferenceResumeContent({
           {project.entries.map((entry, index) => (
             <div className="reference-resume-inset reference-resume-experience" key={index}>
               <div className="reference-resume-work-row">
-                <span aria-hidden="true">▪</span>
-                <Emphasis text={dates(entry.startDate, entry.endDate)} />
-                <Emphasis text={entry.name} />
-                <Emphasis text={entry.role} />
+                <span className="reference-resume-entry-date"><Emphasis text={dates(entry.startDate, entry.endDate)} /></span>
+                <span className="reference-resume-entry-main"><Emphasis text={entry.name} /></span>
+                {entry.role.trim() ? <span className="reference-resume-entry-role"><Emphasis text={entry.role} /></span> : null}
               </div>
               {[entry.summary, ...entry.techStack, entry.link].filter(Boolean).length > 0 && (
                 <p className="reference-resume-entry-summary"><InlineText text={[entry.summary, ...entry.techStack, entry.link].filter(Boolean).join(" · ")} /></p>

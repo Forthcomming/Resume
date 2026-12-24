@@ -126,8 +126,7 @@ body {
 
 .reference-resume strong { font-weight: 700; }
 
-.reference-resume-education-row,
-.reference-resume-work-row {
+.reference-resume-education-row {
   display: grid;
   column-gap: 3pt;
   align-items: baseline;
@@ -138,9 +137,29 @@ body {
   padding-bottom: 1pt;
 }
 
-.reference-resume-work-row { grid-template-columns: 17pt 72pt minmax(0, 1fr) minmax(0, 1.5fr); }
-.reference-resume-education-row > :last-child,
-.reference-resume-work-row > :last-child { text-align: right; }
+.reference-resume-work-row {
+  display: flex;
+  column-gap: 5pt;
+  align-items: baseline;
+}
+
+.reference-resume-entry-date {
+  flex: 0 0 72pt;
+  width: 72pt;
+}
+
+.reference-resume-entry-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.reference-resume-entry-role {
+  flex: 0 1 auto;
+  max-width: 40%;
+  text-align: right;
+}
+
+.reference-resume-education-row > :last-child { text-align: right; }
 .reference-resume-experience + .reference-resume-experience { margin-top: 7pt; }
 .reference-resume-entry-summary { margin: 3pt 0 0 10pt; white-space: pre-wrap; }
 .reference-resume ul { padding-left: 10pt; list-style: disc; }
