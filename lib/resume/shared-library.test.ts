@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emptyResumeContent, emptyWorkEntry } from "@/lib/resume/content";
+import { emptyProjectEntry, emptyResumeContent, emptyWorkEntry } from "@/lib/resume/content";
 import {
   composeContentFromLibraryAndAssembly,
   emptyResumeAssemblyConfig,
   emptySharedSectionLibrary,
   isResumeAssemblyConfig,
+  mergeSharedLibraries,
   mergeSharedLibraryPreferIncoming,
   migrateLegacyStoresToLibraryAndAssemblies,
   parseSharedSectionLibrary,
@@ -45,6 +46,16 @@ describe("parseSharedSectionLibrary / isResumeAssemblyConfig", () => {
     expect(
       parseSharedSectionLibrary({ schemaVersion: 99 }).sections.summary.versions
     ).toEqual([]);
+  });
+
+  it("preserves legacy project grouping metadata when merging libraries", () => {
+    const base = emptySharedSectionLibrary();
+    base.projectExperienceIds = { project: "work-a" };
+    const incoming = emptySharedSectionLibrary();
+    incoming.projectExperienceIds = { project: "work-b" };
+
+    expect(mergeSharedLibraries(base, incoming).projectExperienceIds?.project).toBe("work-a");
+    expect(mergeSharedLibraryPreferIncoming(base, incoming).projectExperienceIds?.project).toBe("work-b");
   });
 
   it("isResumeAssemblyConfig accepts assembly schema and rejects schemaVersion 2 store", () => {
@@ -323,6 +334,194 @@ describe("migrateLegacyStoresToLibraryAndAssemblies", () => {
     expect(assemblies.b.sections.summary.activeVersionId).toBe(
       storeB.sections.summary.activeVersionId
     );
+  });
+
+  it("identifies work experiences by company and start month while preserving differing content", () => {
+    const contentA = emptyResumeContent();
+    contentA.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      title: "产品经理",
+      startDate: "2024-06",
+      endDate: "2024-09",
+      bullets: ["负责增长策略"],
+    }];
+    const contentB = emptyResumeContent();
+    contentB.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      title: "产品实习生",
+      startDate: "2024-06",
+      endDate: "present",
+      bullets: ["验证留存结果"],
+    }];
+    const contentC = emptyResumeContent();
+    contentC.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      title: "产品运营",
+      startDate: "2024-07",
+      endDate: "2024-12",
+      bullets: ["负责活水后的新项目"],
+    }];
+    const storeA = initSectionSubVersionsStore(contentA);
+    const storeB = initSectionSubVersionsStore(contentB);
+    const storeC = initSectionSubVersionsStore(contentC);
+    const entryId = storeA.entrySections.work.order[0];
+    const secondEntryId = storeC.entrySections.work.order[0];
+
+    expect(storeB.entrySections.work.order[0]).toBe(entryId);
+    expect(secondEntryId).not.toBe(entryId);
+
+    const { library, assemblies } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: storeA },
+      { resumeId: "b", store: storeB },
+      { resumeId: "c", store: storeC },
+    ]);
+    const entry = library.entrySections.work.entries[entryId];
+    const activeA = assemblies.a.entrySections.work.entries[entryId].activeVersionId;
+    const activeB = assemblies.b.entrySections.work.entries[entryId].activeVersionId;
+
+    expect(Object.keys(library.entrySections.work.entries).sort()).toEqual([entryId, secondEntryId].sort());
+    expect(entry.versions).toHaveLength(2);
+    expect(activeA).not.toBe(activeB);
+    expect(composeFromSectionSubVersions(projectStoreFromLibraryAndAssembly(library, assemblies.a)).work.entries[0].bullets).toEqual(["负责增长策略"]);
+    expect(composeFromSectionSubVersions(projectStoreFromLibraryAndAssembly(library, assemblies.b)).work.entries[0].bullets).toEqual(["验证留存结果"]);
+  });
+
+  it("normalizes equivalent start month formats when identifying work experiences", () => {
+    const contentA = emptyResumeContent();
+    contentA.work.entries = [{ ...emptyWorkEntry(), company: "字节跳动", startDate: "2024.6" }];
+    const contentB = emptyResumeContent();
+    contentB.work.entries = [{ ...emptyWorkEntry(), company: "字节跳动", startDate: "2024年06月" }];
+
+    expect(initSectionSubVersionsStore(contentA).entrySections.work.order[0]).toBe(
+      initSectionSubVersionsStore(contentB).entrySections.work.order[0]
+    );
+  });
+
+  it("does not merge different work experiences when company or start month is missing", () => {
+    const contentA = emptyResumeContent();
+    contentA.work.entries = [{ ...emptyWorkEntry(), company: "字节跳动", bullets: ["第一段"] }];
+    const contentB = emptyResumeContent();
+    contentB.work.entries = [{ ...emptyWorkEntry(), company: "字节跳动", bullets: ["第二段"] }];
+    const blankCompanyA = emptyResumeContent();
+    blankCompanyA.work.entries = [{ ...emptyWorkEntry(), startDate: "2024-06", bullets: ["第一段"] }];
+    const blankCompanyB = emptyResumeContent();
+    blankCompanyB.work.entries = [{ ...emptyWorkEntry(), startDate: "2024-06", bullets: ["第二段"] }];
+
+    expect(initSectionSubVersionsStore(contentA).entrySections.work.order[0]).not.toBe(
+      initSectionSubVersionsStore(contentB).entrySections.work.order[0]
+    );
+    expect(initSectionSubVersionsStore(blankCompanyA).entrySections.work.order[0]).not.toBe(
+      initSectionSubVersionsStore(blankCompanyB).entrySections.work.order[0]
+    );
+  });
+
+  it("deduplicates exactly identical work experiences even when start month is unknown", () => {
+    const makeContent = () => {
+      const content = emptyResumeContent();
+      content.work.entries = [{ ...emptyWorkEntry(), company: "字节跳动", title: "产品实习生", bullets: ["同一条素材"] }];
+      return content;
+    };
+
+    const { library } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: initSectionSubVersionsStore(makeContent()) },
+      { resumeId: "b", store: initSectionSubVersionsStore(makeContent()) },
+    ]);
+    const [entry] = Object.values(library.entrySections.work.entries);
+
+    expect(Object.keys(library.entrySections.work.entries)).toHaveLength(1);
+    expect(entry.versions).toHaveLength(1);
+  });
+
+  it("keeps same-company same-start entries separate inside one resume by ordinal", () => {
+    const content = emptyResumeContent();
+    content.work.entries = [
+      { ...emptyWorkEntry(), company: "字节跳动", title: "运营", startDate: "2024-06", bullets: ["第一段"] },
+      { ...emptyWorkEntry(), company: "字节跳动", title: "产品", startDate: "2024-06", bullets: ["第二段"] },
+    ];
+
+    const store = initSectionSubVersionsStore(content);
+
+    expect(new Set(store.entrySections.work.order).size).toBe(2);
+    expect(composeFromSectionSubVersions(store).work.entries).toHaveLength(2);
+  });
+
+  it("leaves project identity tied to the existing full date range rule", () => {
+    const contentA = emptyResumeContent();
+    contentA.project.entries = [{ ...emptyProjectEntry(), name: "简历助手", startDate: "2024-06", endDate: "2024-09" }];
+    const contentB = emptyResumeContent();
+    contentB.project.entries = [{ ...emptyProjectEntry(), name: "简历助手", startDate: "2024-06", endDate: "present" }];
+
+    expect(initSectionSubVersionsStore(contentA).entrySections.project.order[0]).not.toBe(
+      initSectionSubVersionsStore(contentB).entrySections.project.order[0]
+    );
+  });
+
+  it("preserves conflicting legacy entry versions that reuse the same version id", () => {
+    const contentA = emptyResumeContent();
+    contentA.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      startDate: "2024-06",
+      endDate: "2024-09",
+      bullets: ["负责增长策略"],
+    }];
+    const contentB = emptyResumeContent();
+    contentB.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      startDate: "2024-06",
+      endDate: "present",
+      bullets: ["验证留存结果"],
+    }];
+    const storeA = initSectionSubVersionsStore(contentA);
+    const storeB = JSON.parse(JSON.stringify(initSectionSubVersionsStore(contentB))) as SectionSubVersionsStore;
+    const entryId = storeA.entrySections.work.order[0];
+    const reusedVersionId = storeA.entrySections.work.entries[entryId].versions[0].id;
+    storeB.entrySections.work.entries[entryId].versions[0].id = reusedVersionId;
+    storeB.entrySections.work.entries[entryId].activeVersionId = reusedVersionId;
+
+    const { library, assemblies } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: storeA },
+      { resumeId: "b", store: storeB },
+    ]);
+    const entry = library.entrySections.work.entries[entryId];
+    const activeA = assemblies.a.entrySections.work.entries[entryId].activeVersionId;
+    const activeB = assemblies.b.entrySections.work.entries[entryId].activeVersionId;
+
+    expect(entry.versions).toHaveLength(2);
+    expect(activeA).toBe(reusedVersionId);
+    expect(activeB).not.toBe(reusedVersionId);
+    expect(entry.versions.map((version) => version.content.bullets[0])).toEqual(expect.arrayContaining(["验证留存结果", "负责增长策略"]));
+  });
+
+  it("renames duplicate default version names when variants merge into one experience", () => {
+    const contentA = emptyResumeContent();
+    contentA.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      startDate: "2024-06",
+      endDate: "2024-09",
+      bullets: ["负责增长策略"],
+    }];
+    const contentB = emptyResumeContent();
+    contentB.work.entries = [{
+      ...emptyWorkEntry(),
+      company: "字节跳动",
+      startDate: "2024-06",
+      endDate: "present",
+      bullets: ["验证留存结果"],
+    }];
+
+    const { library } = migrateLegacyStoresToLibraryAndAssemblies([
+      { resumeId: "a", store: initSectionSubVersionsStore(contentA) },
+      { resumeId: "b", store: initSectionSubVersionsStore(contentB) },
+    ]);
+    const [entry] = Object.values(library.entrySections.work.entries);
+
+    expect(entry.versions.map(({ name }) => name)).toEqual(["默认", "默认 2"]);
   });
 
   it("keeps first-seen version when createdAt is equal", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addExperienceNotes, attachLibraryExperience, createExperiencePatch, defaultExperienceVersion, linkProjectToExperience, listExperiences } from "./experience-library";
+import { addExperienceNotes, attachLibraryExperience, createExperiencePatch, defaultExperienceVersion, listExperiences } from "./experience-library";
 import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, parseSharedSectionLibrary, projectStoreFromLibraryAndAssembly, splitStoreToLibraryAndAssembly } from "./shared-library";
 import { composeFromSectionSubVersions, deleteEntryModule } from "./versions";
 
@@ -21,28 +21,66 @@ describe("experience library", () => {
     expect(listExperiences(saved)).toHaveLength(1);
   });
 
-  it("stores new notes as a separate version", () => {
-    const patch = addExperienceNotes(library, "work", entry.id, version.id, ["验证上线结果"]);
-    expect(patch?.entrySections.work.entries[entry.id].versions[0].content.bullets).toEqual(["用户访谈", "需求排序", "验证上线结果"]);
-    expect(version.content.bullets).toEqual(["用户访谈", "需求排序"]);
+  it("adds new notes to existing versions without creating a version", () => {
+    const multiVersionLibrary = parseSharedSectionLibrary(JSON.parse(JSON.stringify(library)));
+    const sourceVersion = multiVersionLibrary.entrySections.work.entries[entry.id].versions[0];
+    multiVersionLibrary.entrySections.work.entries[entry.id].versions.push({
+      ...sourceVersion,
+      id: "tailored-version",
+      name: "产品向",
+      content: { ...sourceVersion.content, bullets: ["用户访谈"] },
+    });
+
+    const patch = addExperienceNotes(multiVersionLibrary, "work", entry.id, ["验证上线结果"]);
+    const versions = patch?.entrySections.work.entries[entry.id].versions;
+
+    expect(versions?.map(({ id }) => id)).toEqual([sourceVersion.id, "tailored-version"]);
+    expect(versions?.[0].content.bullets).toEqual(["用户访谈", "需求排序", "验证上线结果"]);
+    expect(versions?.[1].content.bullets).toEqual(["用户访谈", "验证上线结果"]);
+    expect(sourceVersion.content.bullets).toEqual(["用户访谈", "需求排序"]);
   });
 
-  it("keeps a project's experience link across version edits and library round trips", () => {
+  it("ignores blank notes and exact duplicate bullets when supplementing an experience", () => {
+    const patch = addExperienceNotes(library, "work", entry.id, ["用户访谈", " ", "验证上线结果", "验证上线结果"]);
+    const bullets = patch?.entrySections.work.entries[entry.id].versions[0].content.bullets;
+
+    expect(bullets).toEqual(["用户访谈", "需求排序", "验证上线结果"]);
+  });
+
+  it("keeps manually created same-company materials separate when start month is unknown", () => {
+    const first = createExperiencePatch("work", "字节跳动", "运营", ["负责社群"]);
+    const second = createExperiencePatch("work", "字节跳动", "产品", ["负责需求"]);
+    const merged = mergeSharedLibraryPreferIncoming(first, second);
+
+    expect(Object.keys(merged.entrySections.work.entries)).toHaveLength(2);
+    expect(listExperiences(merged)).toHaveLength(2);
+  });
+
+  it("updates resumes that already reference the experience", () => {
+    const assembly = emptyResumeAssemblyConfig();
+    assembly.entrySections.work.order = [entry.id];
+    assembly.entrySections.work.entries[entry.id] = { enabled: true, activeVersionId: version.id };
+    const before = projectStoreFromLibraryAndAssembly(library, assembly);
+    expect(composeFromSectionSubVersions(before).work.entries[0].bullets).toEqual(["用户访谈", "需求排序"]);
+
+    const patch = addExperienceNotes(library, "work", entry.id, ["补充后的结果"]);
+    const updatedLibrary = mergeSharedLibraryPreferIncoming(library, patch!);
+    const after = projectStoreFromLibraryAndAssembly(updatedLibrary, assembly);
+
+    expect(composeFromSectionSubVersions(after).work.entries[0].bullets).toEqual(["用户访谈", "需求排序", "补充后的结果"]);
+  });
+
+  it("keeps project versions across edits and library round trips", () => {
     const projectPatch = createExperiencePatch("project", "壁纸", "产品", ["设计入口"]);
     const [project] = listExperiences(projectPatch);
     const withProject = mergeSharedLibraryPreferIncoming(library, projectPatch);
-    const linked = mergeSharedLibraryPreferIncoming(withProject, linkProjectToExperience(project.id, entry.id));
-    const reloaded = parseSharedSectionLibrary(JSON.parse(JSON.stringify(linked)));
-    const patch = addExperienceNotes(reloaded, "project", project.id, project.versions[0].id, ["验证结果"]);
+    const reloaded = parseSharedSectionLibrary(JSON.parse(JSON.stringify(withProject)));
+    const patch = addExperienceNotes(reloaded, "project", project.id, ["验证结果"]);
     const saved = mergeSharedLibraryPreferIncoming(reloaded, patch!);
+    const savedProject = listExperiences(saved).find(({ id }) => id === project.id);
 
-    expect(listExperiences(saved).find(({ id }) => id === project.id)).toMatchObject({
-      experienceId: entry.id,
-      versions: [
-        { content: { bullets: ["设计入口"] } },
-        { content: { bullets: ["设计入口", "验证结果"] } },
-      ],
-    });
+    expect(savedProject?.versions).toHaveLength(1);
+    expect(savedProject?.versions[0].content.bullets).toEqual(["设计入口", "验证结果"]);
   });
 
   it("keeps older experiences readable when fields are absent or incomplete", () => {

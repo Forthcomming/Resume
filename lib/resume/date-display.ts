@@ -2,13 +2,14 @@
 export function normalizeMonthValue(value: string): string {
   const v = value.trim();
   if (!v || v === "present") return v;
-  const dotted = v.match(/^(\d{4})\.(\d{1,2})$/);
-  if (dotted) {
-    return `${dotted[1]}-${dotted[2].padStart(2, "0")}`;
-  }
-  const dashed = v.match(/^(\d{4})-(\d{1,2})$/);
-  if (dashed) {
-    return `${dashed[1]}-${dashed[2].padStart(2, "0")}`;
+  const match =
+    v.match(/^(\d{4})[.\-/](\d{1,2})$/) ??
+    v.match(/^(\d{4})年\s*(\d{1,2})月?$/);
+  if (match) {
+    const month = Number(match[2]);
+    if (month >= 1 && month <= 12) {
+      return `${match[1]}-${match[2].padStart(2, "0")}`;
+    }
   }
   return v;
 }

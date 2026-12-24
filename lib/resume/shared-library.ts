@@ -18,6 +18,7 @@ export const ASSEMBLY_SCHEMA = 1 as const;
 
 export type SharedSectionLibrary = {
   schemaVersion: typeof SHARED_LIBRARY_SCHEMA;
+  /** Legacy projectId -> work entry id grouping metadata, preserved for compatibility but not exposed in the UI. */
   projectExperienceIds?: Record<string, string>;
   sections: {
     [K in SectionId]: { versions: SectionSubVersion<ResumeContent[K]>[] };
@@ -114,6 +115,21 @@ function normalizeEntryFields<T extends object>(raw: unknown, defaults: T): T {
   })) as T;
 }
 
+function uniqueVersionNames<T extends { name: string }>(versions: T[]): T[] {
+  const used = new Set<string>();
+  return versions.map((version) => {
+    const base = version.name.trim() || "默认";
+    let name = base;
+    let suffix = 2;
+    while (used.has(name)) {
+      name = `${base} ${suffix}`;
+      suffix += 1;
+    }
+    used.add(name);
+    return name === version.name ? version : { ...version, name };
+  });
+}
+
 function sanitizeLibraryEntryMap<TEntry extends object>(
   entries: unknown,
   entryDefaults: TEntry
@@ -130,13 +146,13 @@ function sanitizeLibraryEntryMap<TEntry extends object>(
     const legacyFacts =
       entry.facts && typeof entry.facts === "object" ? entry.facts : {};
     result[id] = {
-      versions: sanitizeLibraryVersions<TEntry>(entry.versions).map((version) => ({
+      versions: uniqueVersionNames(sanitizeLibraryVersions<TEntry>(entry.versions).map((version) => ({
         ...version,
         name: typeof version.name === "string" && version.name.trim() ? version.name : "默认",
         // Spread facts first: version content wins on conflicts, and for
         // already-migrated entries (no facts) this merge is a no-op.
         content: normalizeEntryFields({ ...legacyFacts, ...(version.content as object) }, entryDefaults),
-      })),
+      }))),
     };
   }
   return result;
@@ -406,7 +422,7 @@ function mergeEntryMaps<TEntry>(
       target[entryId] = { versions: jsonClone(entry.versions) };
       continue;
     }
-    prev.versions = mergeVersionListsById(prev.versions, entry.versions);
+    prev.versions = uniqueVersionNames(mergeVersionListsById(prev.versions, entry.versions));
   }
 }
 
@@ -471,7 +487,7 @@ function preferIncomingEntryMaps<TEntry>(
       continue;
     }
     result[id] = {
-      versions: preferIncomingVersions(prev.versions, entry.versions),
+      versions: uniqueVersionNames(preferIncomingVersions(prev.versions, entry.versions)),
     };
   }
   return result;
@@ -517,9 +533,51 @@ export function mergeSharedLibraryPreferIncoming(
   };
 }
 
+function sameContent(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/**
+ * Legacy deterministic entry version ids can collide when two resumes contain
+ * different content for what is now the same experience. Fork the incoming id
+ * before merging so neither resume loses its selected content.
+ */
+function preserveConflictingEntryVersionIds(
+  library: SharedSectionLibrary,
+  incoming: SharedSectionLibrary,
+  assembly: ResumeAssemblyConfig,
+  resumeId: string
+): void {
+  for (const sectionId of ["work", "project"] as const) {
+    const incomingEntries = incoming.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry>[] }>;
+    const existingEntries = library.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry>[] }>;
+    for (const [entryId, entry] of Object.entries(incomingEntries)) {
+      const existing = existingEntries[entryId];
+      if (!existing) continue;
+      for (const version of entry.versions) {
+        const conflict = existing.versions.find((candidate) => candidate.id === version.id);
+        if (!conflict || sameContent(conflict.content, version.content)) continue;
+        const oldId = version.id;
+        let suffix = 1;
+        let nextId = `${oldId}-${resumeId}`;
+        const idTaken = (id: string) =>
+          existing.versions.some((candidate) => candidate.id === id) ||
+          entry.versions.some((candidate) => candidate !== version && candidate.id === id);
+        while (idTaken(nextId)) {
+          suffix += 1;
+          nextId = `${oldId}-${resumeId}-${suffix}`;
+        }
+        version.id = nextId;
+        const selection = assembly.entrySections[sectionId].entries[entryId];
+        if (selection?.activeVersionId === oldId) selection.activeVersionId = nextId;
+      }
+    }
+  }
+}
+
 /**
  * Migrate per-resume legacy stores into one shared library + per-resume assemblies.
- * Version id conflicts: later createdAt wins; equal keeps first seen.
+ * Version id conflicts: identical content dedupes; conflicting content is preserved with a forked id.
  */
 export function migrateLegacyStoresToLibraryAndAssemblies(
   stores: { resumeId: string; store: SectionSubVersionsStore }[]
@@ -533,6 +591,7 @@ export function migrateLegacyStoresToLibraryAndAssemblies(
   for (const { resumeId, store } of stores) {
     const { library: partLib, assembly } =
       splitStoreToLibraryAndAssembly(store);
+    preserveConflictingEntryVersionIds(library, partLib, assembly, resumeId);
     assemblies[resumeId] = assembly;
     mergeLibraries(library, partLib);
   }

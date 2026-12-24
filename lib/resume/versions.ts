@@ -8,6 +8,7 @@ import {
   type ResumeContent,
   type WorkEntry,
 } from "@/lib/resume/content";
+import { normalizeMonthValue } from "@/lib/resume/date-display";
 import { reorderList } from "@/lib/resume/reorder";
 
 export type SectionId = keyof ResumeContent;
@@ -179,13 +180,17 @@ export function createSubVersion<T>(
   };
 }
 
-function stableId(value: string): string {
+function stableHash(value: string): string {
   let hash = 0x811c9dc5;
   for (let index = 0; index < value.length; index += 1) {
     hash ^= value.charCodeAt(index);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `entry-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function stableId(value: string): string {
+  return `entry-${stableHash(value)}`;
 }
 
 /**
@@ -216,21 +221,26 @@ function mergeLegacyEntryContent(
 }
 
 function identityPart(value: string): string {
-  return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function monthIdentityValue(value: string): string {
+  const normalized = normalizeMonthValue(value);
+  return /^\d{4}-\d{2}$/.test(normalized) ? normalized : "";
 }
 
 function entryIdentity(sectionId: EntrySectionId, entry: WorkEntry | ProjectEntry): string {
-  return sectionId === "work"
-    ? [
-        identityPart((entry as WorkEntry).company),
-        entry.startDate,
-        entry.endDate,
-      ].join("|")
-    : [
-        identityPart((entry as ProjectEntry).name),
-        entry.startDate,
-        entry.endDate,
-      ].join("|");
+  if (sectionId === "work") {
+    const company = identityPart((entry as WorkEntry).company);
+    const startMonth = monthIdentityValue(entry.startDate);
+    if (company && startMonth) return [company, startMonth].join("|");
+    return [company, startMonth, "content", stableHash(variantSignature(entry))].join("|");
+  }
+  return [
+    identityPart((entry as ProjectEntry).name),
+    entry.startDate,
+    entry.endDate,
+  ].join("|");
 }
 
 function variantSignature(value: unknown): string {
@@ -264,7 +274,12 @@ function createEntrySectionFromFlat(
     const ordinal = (counts.get(identity) ?? 0) + 1;
     counts.set(identity, ordinal);
     const id = stableId(`${sectionId}|${identity}|${ordinal}`);
-    const version = createSubVersion("默认", jsonClone(entry), "user", `${id}-default`);
+    const version = createSubVersion(
+      "默认",
+      jsonClone(entry),
+      "user",
+      `${id}-default-${stableHash(variantSignature(entry))}`
+    );
     result.order.push(id);
     result.entries[id] = {
       id,
