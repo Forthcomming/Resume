@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
-import { launch } from "puppeteer-core";
+import chromium from "@sparticuz/chromium";
+import { defaultArgs, launch } from "puppeteer-core";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -11,7 +12,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const RENDER_ORIGIN = "http://resume-render.invalid";
 let activeExports = 0;
 
-function chromiumPath() {
+function localChromiumPath() {
   if (process.env.RESUME_CHROMIUM_PATH) return process.env.RESUME_CHROMIUM_PATH;
   const candidates = process.platform === "win32"
     ? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"]
@@ -19,6 +20,18 @@ function chromiumPath() {
       ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
       : ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"];
   return candidates.find(existsSync);
+}
+
+async function browserLaunchOptions() {
+  const localPath = localChromiumPath();
+  if (localPath) {
+    return { executablePath: localPath, headless: true as const };
+  }
+  return {
+    args: defaultArgs({ args: chromium.args, headless: "shell" }),
+    executablePath: await chromium.executablePath(),
+    headless: "shell" as const,
+  };
 }
 
 async function readHtml(request: Request): Promise<string | null> {
@@ -47,10 +60,6 @@ export async function POST(request: Request) {
   if (!isSameOrigin) {
     return NextResponse.json({ error: "请从简历编辑器发起下载" }, { status: 403 });
   }
-  const executablePath = chromiumPath();
-  if (!executablePath) {
-    return NextResponse.json({ error: "当前环境还未配置 PDF 下载服务" }, { status: 503 });
-  }
   if (activeExports >= 2) {
     return NextResponse.json({ error: "PDF 服务繁忙，请稍后重试" }, { status: 503 });
   }
@@ -64,7 +73,7 @@ export async function POST(request: Request) {
     }
     console.log(`[export-pdf] html bytes: ${Buffer.byteLength(html)}`);
 
-    browser = await launch({ executablePath, headless: true, timeout: 10_000 });
+    browser = await launch({ ...(await browserLaunchOptions()), timeout: 10_000 });
     const page = await browser.newPage();
     await page.setJavaScriptEnabled(false);
     await page.setRequestInterception(true);

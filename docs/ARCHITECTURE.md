@@ -134,7 +134,9 @@ AI Route Handler 要求 Supabase 会话（匿名会话即可）。`ai_rate_limit
 
 编辑区右侧即时排版为 A4 页面。点击「下载 PDF」后，编辑器把预览页和样式发送给本应用的导出接口，接口用 Chromium 生成文字版 PDF 并直接返回文件。导出接口不保存简历，渲染时只读取项目的字体和页面内嵌图片。
 
-运行 Next.js 的主机需安装 Chrome 或 Chromium。常用安装路径会自动识别，也可用 `RESUME_CHROMIUM_PATH` 指定可执行文件。
+固定校招模板的字体采用"系统优先、嵌入兜底"：拉丁字母/数字优先 Times New Roman，缺失时用度量兼容的 Tinos webfont；中文优先系统楷体（KaiTi/STKaiti/Kaiti SC），缺失时用按 unicode-range 分片的开元楷体（Kaiyuan Kai SC，Arphic Public License）webfont。有楷体的设备零字体下载且小字清晰；无楷体设备获得风格一致的印刷楷体，日期等固定宽度列因 Tinos/Times 度量一致而不会错位换行。字体加载完成后预览会重新测量分页，避免先用 fallback 字体测量后排版停留于错误状态。
+
+导出优先使用 `RESUME_CHROMIUM_PATH` 或常见安装路径里的本机 Chrome/Chromium；找不到时使用随函数部署的 `@sparticuz/chromium` Serverless 二进制。Next.js 构建通过 `outputFileTracingIncludes` 把该二进制和导出所需字体资源纳入 `/api/resume/export-pdf` 的部署产物；该 Chromium 包要求 Node.js `>=22.17.0`。
 
 ## 9. 测试与构建
 

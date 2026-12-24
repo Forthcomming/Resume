@@ -530,7 +530,7 @@ export function ResumePreview({
     ...resumeStyleCssVars(),
     "--resume-pad-x": "10mm",
     "--resume-pad-y": "22.82pt",
-    "--resume-font-family": '"Times New Roman", "KaiTi", "楷体", "STKaiti", var(--font-noto), serif',
+    "--resume-font-family": '"Times New Roman", var(--font-tinos), "KaiTi", "楷体", "STKaiti", "Kaiti SC", "Kaiyuan Kai SC", var(--font-noto), serif',
   } : resumeStyleCssVars();
 
   const sheetStyle = {
@@ -600,10 +600,27 @@ export function ResumePreview({
       setPages(paginateResumeLines(visibleContentBottom, pageH, inset, occupied));
     };
 
+    let cancelled = false;
+    let frame = 0;
+    const measureAfterFonts = () => {
+      if (cancelled) return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        if (!cancelled) measure();
+      });
+    };
+
     measure();
+    void document.fonts?.ready.then(measureAfterFonts).catch(() => undefined);
+    document.fonts?.addEventListener("loadingdone", measureAfterFonts);
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+      document.fonts?.removeEventListener("loadingdone", measureAfterFonts);
+      ro.disconnect();
+    };
   }, [ordered, content, title, sectionTitles, referenceLayout]);
 
   useLayoutEffect(() => {

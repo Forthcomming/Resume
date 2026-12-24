@@ -2,6 +2,9 @@
   "name": "resumekit",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.17.0"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
@@ -12,7 +15,9 @@
   },
   "dependencies": {
     "@fontsource/noto-sans-sc": "^5.3.1",
+    "@free-fonts/kaiyuan-kai-sc": "0.0.3",
     "@react-pdf/renderer": "^4.9.0",
+    "@sparticuz/chromium": "148.0.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.110.5",
     "clsx": "^2.1.1",
@@ -21,7 +26,7 @@
     "lucide-react": "^0.424.0",
     "mammoth": "^1.12.0",
     "next": "14.2.5",
-    "puppeteer-core": "^24.43.1",
+    "puppeteer-core": "24.43.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "unpdf": "^1.6.2"

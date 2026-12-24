@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Noto_Sans_SC, Outfit } from "next/font/google";
+import { Noto_Sans_SC, Outfit, Tinos } from "next/font/google";
+import "@free-fonts/kaiyuan-kai-sc/kaiyuan-kai-sc.css";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -15,6 +16,13 @@ const notoSans = Noto_Sans_SC({
   display: "swap",
 });
 
+const tinos = Tinos({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-tinos",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "ResumeKit — 一份简历，无限定制变体",
   description:
@@ -27,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className={`${outfit.variable} ${notoSans.variable}`}>
+    <html lang="zh-CN" className={`${outfit.variable} ${notoSans.variable} ${tinos.variable}`}>
       <body className="font-sans">{children}</body>
     </html>
   );
