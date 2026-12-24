@@ -22,7 +22,8 @@ import { emptyResumeContent } from "@/lib/resume/content";
 import { emptyResumeAssemblyConfig, mergeSharedLibraryPreferIncoming, type SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { readLocalSharedLibrary, saveResumeAssemblyConfig, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
 import { readExperienceLibrary } from "@/app/experiences/actions";
-import { assemblyWithLibraryExperiences, listExperiences } from "@/lib/resume/experience-library";
+import { listExperiences } from "@/lib/resume/experience-library";
+import { buildScratchResumeWorkspace } from "@/lib/resume/scratch-resume";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { initSectionSubVersionsStore } from "@/lib/resume/versions";
 
@@ -183,11 +184,11 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
 
     const id = crypto.randomUUID();
     try {
-      saveLocalResumeContent(id, emptyResumeContent());
-      // Only experiences the user ticked are attached; nothing else is seeded.
       const picks = experiences.filter((entry) => picked.includes(entry.id)).map(({ section, id: entryId }) => ({ section, id: entryId }));
-      if (picks.length && library) writeLocalSharedLibrary(library);
-      saveResumeAssemblyConfig(id, picks.length && library ? assemblyWithLibraryExperiences(library, picks) : emptyResumeAssemblyConfig());
+      const workspace = library ? buildScratchResumeWorkspace(library, picks) : null;
+      if (workspace && (picks.length || workspace.copiedSections.length)) writeLocalSharedLibrary(workspace.library);
+      saveResumeAssemblyConfig(id, workspace?.assembly ?? emptyResumeAssemblyConfig());
+      saveLocalResumeContent(id, workspace?.content ?? emptyResumeContent());
       upsertLocalResume({ id, title: name });
     } catch {
       /* ignore quota errors */
@@ -348,6 +349,9 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                 placeholder="例如：字节跳动·产品经理"
                 className="glass-control mt-3 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
               />
+              <p className="mt-2 text-[12px] text-ink-muted">
+                会自动带入最近一次填写的基本信息和教育经历（如有）；在新简历里修改不会影响其他简历。
+              </p>
 
               {experiences.length > 0 ? (
                 <fieldset className="mt-5">
