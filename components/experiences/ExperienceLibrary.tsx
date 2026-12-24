@@ -226,7 +226,7 @@ function ExperienceCard({ entry, busy, onAddNotes, onUpdateVersion }: {
           ) : (
             <ProjectEntryFields entry={draft as ProjectEntry} onChange={(next) => setDraft(next)} />
           )}
-          <p className="mt-3 rounded-xl bg-fog-soft px-3 py-2 text-xs leading-relaxed text-ink-muted">公司/项目、角色、时间等事实会同步到这段经历的所有写法；总结句和要点只保存到当前写法。</p>
+          <p className="mt-3 rounded-xl bg-fog-soft px-3 py-2 text-xs leading-relaxed text-ink-muted">公司/项目名称会同步到这段经历的所有写法；其余内容只保存到当前写法。</p>
           <div className="mt-3 flex gap-3">
             <button type="button" className={primary} disabled={busy} onClick={async () => { if (await onUpdateVersion(current.id, draft)) setDraft(null); }}>保存写法</button>
             <button type="button" className="text-sm text-ink-muted" onClick={() => setDraft(null)}>取消</button>

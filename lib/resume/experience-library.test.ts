@@ -113,7 +113,7 @@ describe("experience library", () => {
     expect(experience.endDate).toBe("present");
   });
 
-  it("copies fact fields to every phrasing but keeps bullets version-specific", () => {
+  it("copies the company name to every phrasing but keeps everything else version-specific", () => {
     const library = parseSharedSectionLibrary(JSON.parse(JSON.stringify(createExperiencePatch(
       "work",
       "字节跳动",
@@ -127,12 +127,13 @@ describe("experience library", () => {
       ...source,
       id: "tailored-version",
       name: "产品向",
-      content: { ...source.content, company: "旧公司", bullets: ["精简要点"] },
+      content: { ...source.content, company: "旧公司", location: "北京", startDate: "2024-06", bullets: ["精简要点"] },
     });
 
     const patch = updateExperienceVersion(library, "work", experience.id, source.id, {
       ...source.content,
       company: "新公司",
+      title: "新职位",
       location: "上海",
       startDate: "2024-07",
       bullets: ["改写后的完整要点"],
@@ -140,13 +141,16 @@ describe("experience library", () => {
 
     const versions = patch?.entrySections.work.entries[experience.id].versions;
     expect(versions?.map((version) => version.content.company)).toEqual(["新公司", "新公司"]);
-    expect(versions?.map((version) => version.content.location)).toEqual(["上海", "上海"]);
-    expect(versions?.map((version) => version.content.startDate)).toEqual(["2024-07", "2024-07"]);
+    expect(versions?.[0].content.location).toBe("上海");
+    expect(versions?.[1].content.location).toBe("北京");
+    expect(versions?.[0].content.startDate).toBe("2024-07");
+    expect(versions?.[1].content.startDate).toBe("2024-06");
+    expect(versions?.[1].content.title).toBe("产品实习生");
     expect(versions?.[0].content.bullets).toEqual(["改写后的完整要点"]);
     expect(versions?.[1].content.bullets).toEqual(["精简要点"]);
   });
 
-  it("updates project identity fields across phrasings without forcing tech stack onto them", () => {
+  it("copies the project name across phrasings while roles, links and tech stacks stay version-specific", () => {
     const patch = createExperiencePatch("project", "ResumeKit", "负责人", ["初版"], {
       startDate: "2024-01",
       endDate: "2024-03",
@@ -163,14 +167,16 @@ describe("experience library", () => {
 
     const update = updateExperienceVersion(patch, "project", project.id, source.id, {
       ...source.content,
+      name: "ResumeKit 2.0",
       role: "核心开发",
       link: "https://example.com",
       techStack: ["React"],
     });
 
     const updatedVersions = update?.entrySections.project.entries[project.id].versions;
-    expect(updatedVersions?.map((version) => version.content.role)).toEqual(["核心开发", "核心开发"]);
-    expect(updatedVersions?.map((version) => version.content.link)).toEqual(["https://example.com", "https://example.com"]);
+    expect(updatedVersions?.map((version) => version.content.name)).toEqual(["ResumeKit 2.0", "ResumeKit 2.0"]);
+    expect(updatedVersions?.[0].content.role).toBe("核心开发");
+    expect(updatedVersions?.[1].content.role).toBe("旧角色");
     expect(updatedVersions?.[0].content.techStack).toEqual(["React"]);
     expect(updatedVersions?.[1].content.techStack).toEqual(["Vue"]);
   });

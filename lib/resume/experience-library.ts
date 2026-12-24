@@ -140,10 +140,6 @@ export function updateExperienceVersion(
           : {
               ...version.content,
               company: next.company,
-              title: next.title,
-              location: next.location,
-              startDate: next.startDate,
-              endDate: next.endDate,
             },
       })),
     };
@@ -163,10 +159,6 @@ export function updateExperienceVersion(
         : {
             ...version.content,
             name: next.name,
-            role: next.role,
-            startDate: next.startDate,
-            endDate: next.endDate,
-            link: next.link,
           },
     })),
   };
