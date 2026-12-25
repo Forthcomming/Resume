@@ -14,6 +14,17 @@ export function normalizeMonthValue(value: string): string {
   return v;
 }
 
+/** Sort key for reverse-chronological ordering; ongoing/present dates sort newest. */
+export function recencySortKey(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  if (v === "present" || v === "至今") return "9999-99";
+  const normalized = normalizeMonthValue(v);
+  if (/^\d{4}-\d{2}$/.test(normalized)) return normalized;
+  const year = v.match(/\d{4}/)?.[0];
+  return year ? `${year}-00` : "";
+}
+
 export function formatDateDisplay(value: string): string {
   const v = value.trim();
   if (!v) return "";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReferenceResumeContent } from "./ReferenceResumeContent";
-import { emptyResumeContent, emptyProjectEntry, emptyWorkEntry } from "@/lib/resume/content";
+import { emptyResumeContent, emptyEducationEntry, emptyProjectEntry, emptyWorkEntry } from "@/lib/resume/content";
 
 describe("ReferenceResumeContent inline bold", () => {
   it("renders explicit inline bold in entry summaries", () => {
@@ -68,6 +68,51 @@ describe("ReferenceResumeContent inline bold", () => {
 
     expect(html).toContain("年龄：20");
     expect(html).not.toContain("生日：20");
+  });
+
+  it("renders education entries reverse-chronologically regardless of input order", () => {
+    const content = emptyResumeContent();
+    content.education.entries = [
+      {
+        ...emptyEducationEntry(),
+        school: "本科校",
+        startDate: "2020-09",
+        endDate: "2024-06",
+      },
+      {
+        ...emptyEducationEntry(),
+        school: "硕士校",
+        startDate: "2024-09",
+        endDate: "2027-06",
+      },
+    ];
+
+    const html = renderToStaticMarkup(<ReferenceResumeContent content={content} />);
+
+    expect(html.indexOf("硕士校")).toBeGreaterThan(-1);
+    expect(html.indexOf("硕士校")).toBeLessThan(html.indexOf("本科校"));
+  });
+
+  it("renders ongoing education above completed entries", () => {
+    const content = emptyResumeContent();
+    content.education.entries = [
+      {
+        ...emptyEducationEntry(),
+        school: "本科校",
+        startDate: "2020-09",
+        endDate: "2024-06",
+      },
+      {
+        ...emptyEducationEntry(),
+        school: "在读校",
+        startDate: "2024-09",
+        endDate: "present",
+      },
+    ];
+
+    const html = renderToStaticMarkup(<ReferenceResumeContent content={content} />);
+
+    expect(html.indexOf("在读校")).toBeLessThan(html.indexOf("本科校"));
   });
 
   it("lets a long project name use the role column when no role is present", () => {

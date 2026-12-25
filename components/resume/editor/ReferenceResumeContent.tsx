@@ -1,7 +1,7 @@
 import type { ResumeContent } from "@/lib/resume/content";
 import { bulletText, isPlainBullet } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
-import { formatDateRange } from "@/lib/resume/date-display";
+import { formatDateRange, recencySortKey } from "@/lib/resume/date-display";
 
 function plainText(text: string) {
   return parseInlineBoldSegments(text).map(({ value }) => value).join("");
@@ -55,9 +55,9 @@ function Items({ items }: { items: string[] }) {
 }
 
 /**
- * Fixed-structure campus-recruiting template. What you edit is what prints:
- * entries render in editor order, notes render where written — no implicit
- * rearranging. Structure: 教育经历 / 实习经历 / 项目经历 / 技能特长.
+ * Fixed-structure campus-recruiting template. Structure: 教育经历 / 实习经历 / 项目经历 / 技能特长.
+ * Education entries always render reverse-chronologically (most recent first);
+ * other sections render in editor order.
  */
 export function ReferenceResumeContent({
   content,
@@ -66,6 +66,12 @@ export function ReferenceResumeContent({
 }) {
   const { basic_info: info, education, work, project, summary, skills } = content;
   const dates = (start: string, end: string) => formatDateRange(start, end);
+  const educationEntries = [...education.entries].sort((a, b) => {
+    const aEnd = recencySortKey(a.endDate) || recencySortKey(a.startDate);
+    const bEnd = recencySortKey(b.endDate) || recencySortKey(b.startDate);
+    if (aEnd !== bEnd) return bEnd.localeCompare(aEnd);
+    return recencySortKey(b.startDate).localeCompare(recencySortKey(a.startDate));
+  });
   const contacts = [
     info.phone && `电话：${info.phone}`,
     info.email && `邮箱：${info.email}`,
@@ -117,7 +123,7 @@ export function ReferenceResumeContent({
       {education.entries.length > 0 && (
         <section className="reference-resume-education">
           <h2><Emphasis text="教育经历" /></h2>
-          {education.entries.map((entry, index) => (
+          {educationEntries.map((entry, index) => (
             <div className="reference-resume-inset" key={index}>
               <div className="reference-resume-education-row">
                 <span>{dates(entry.startDate, entry.endDate)}</span>
