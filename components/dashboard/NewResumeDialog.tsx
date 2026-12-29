@@ -36,6 +36,7 @@ type Step =
   | "choose"
   | "upload"
   | "scratch"
+  | "tailor"
   | "uploading"
   | "parsing"
   | "error";
@@ -77,6 +78,9 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
   const [library, setLibrary] = useState<SharedSectionLibrary | null>(null);
   const experiences = library ? listExperiences(library) : [];
   const [picked, setPicked] = useState<string[]>([]);
+  const [jdCompany, setJdCompany] = useState("");
+  const [jdJob, setJdJob] = useState("");
+  const [jdText, setJdText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -107,6 +111,9 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
       setTitle("");
       setErrorMsg("");
       setPicked([]);
+      setJdCompany("");
+      setJdJob("");
+      setJdText("");
       const local = readLocalSharedLibrary();
       setLibrary(local);
       void readExperienceLibrary()
@@ -175,6 +182,32 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     }
   };
 
+  const startTailorCreate = () => {
+    const job = jdJob.trim();
+    const jd = jdText.trim();
+    if (!job || !jd) return;
+    const company = jdCompany.trim();
+    const name = company ? `${company}·${job}` : `${job}·定制版`;
+
+    const id = crypto.randomUUID();
+    try {
+      // JD creation carries every library experience by default; the plan then
+      // subtracts weakly-related ones, and the user reviews before applying.
+      const picks = experiences.map(({ section, id: entryId }) => ({ section, id: entryId }));
+      const workspace = library ? buildScratchResumeWorkspace(library, picks) : null;
+      if (workspace && (picks.length || workspace.copiedSections.length)) writeLocalSharedLibrary(workspace.library);
+      saveResumeAssemblyConfig(id, workspace?.assembly ?? emptyResumeAssemblyConfig());
+      saveLocalResumeContent(id, workspace?.content ?? emptyResumeContent());
+      upsertLocalResume({ id, title: name });
+      sessionStorage.setItem(`jd-prefill:${id}`, JSON.stringify({ companyName: company, jobTitle: job, jobDescription: jd }));
+    } catch {
+      /* ignore quota errors */
+    }
+
+    onClose();
+    router.push(`/resume/${id}/tailor?title=${encodeURIComponent(name)}`);
+  };
+
   const startScratch = () => {
     const name = title.trim();
     if (!name) {
@@ -240,6 +273,12 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                 title="从零创建"
                 description="空白模板"
                 onClick={() => setStep("scratch")}
+              />
+              <OptionCard
+                icon={Sparkles}
+                title="按 JD 定制"
+                description="粘贴岗位描述，AI 按岗组装"
+                onClick={() => setStep("tailor")}
               />
             </div>
           </>
@@ -380,6 +419,68 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                 className="mt-4 h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
               >
                 开始编辑
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === "tailor" && (
+          <>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStep("choose")}
+                aria-label="返回"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-white/60 hover:text-ink"
+              >
+                <ChevronLeft size={18} strokeWidth={2} />
+              </button>
+              <h2 className="text-[20px] font-semibold tracking-tight text-ink">
+                按 JD 定制
+              </h2>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-[13px] font-medium text-ink-soft">
+                  公司（选填）
+                  <input
+                    type="text"
+                    value={jdCompany}
+                    onChange={(e) => setJdCompany(e.target.value)}
+                    placeholder="例如：字节跳动"
+                    className="glass-control mt-1.5 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
+                  />
+                </label>
+                <label className="block text-[13px] font-medium text-ink-soft">
+                  岗位
+                  <input
+                    type="text"
+                    value={jdJob}
+                    onChange={(e) => setJdJob(e.target.value)}
+                    placeholder="例如：产品经理"
+                    className="glass-control mt-1.5 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
+                  />
+                </label>
+              </div>
+              <label className="block text-[13px] font-medium text-ink-soft">
+                岗位描述（JD）
+                <textarea
+                  value={jdText}
+                  onChange={(e) => setJdText(e.target.value)}
+                  rows={7}
+                  placeholder="粘贴完整的岗位描述…"
+                  className="glass-control mt-1.5 w-full resize-none rounded-[10px] px-3.5 py-3 text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={startTailorCreate}
+                disabled={!jdJob.trim() || !jdText.trim()}
+                className="h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
+              >
+                开始定制
               </button>
             </div>
           </>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -114,13 +114,16 @@ export function TailorWorkspace({
   const selectableActions = useMemo(() => plan?.actions ?? [], [plan]);
   const selectedCount = selected.actionIds.length;
 
-  const generatePlan = async () => {
+  const generatePlan = async (overrides?: { companyName?: string; jobTitle?: string; jobDescription?: string }) => {
     if (!content || !store || loading) return;
-    if (!jobTitle.trim()) {
+    const company = overrides?.companyName ?? companyName;
+    const job = overrides?.jobTitle ?? jobTitle;
+    const jd = overrides?.jobDescription ?? jobDescription;
+    if (!job.trim()) {
       setError("请填写目标岗位");
       return;
     }
-    if (jobDescription.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
+    if (jd.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
       setError(`请粘贴至少 ${MIN_JOB_DESCRIPTION_LENGTH} 字的岗位描述`);
       return;
     }
@@ -131,9 +134,9 @@ export function TailorWorkspace({
         title: sourceTitle,
         content,
         versionStore: store,
-        companyName,
-        jobTitle,
-        jobDescription,
+        companyName: company,
+        jobTitle: job,
+        jobDescription: jd,
       });
       setPlan(result);
       setSelected({
@@ -144,13 +147,44 @@ export function TailorWorkspace({
           )
           .map((action) => action.id),
       });
-      setOutputTitle(defaultTailoredResumeTitle(companyName, jobTitle));
+      setOutputTitle(defaultTailoredResumeTitle(company, job));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "生成方案失败，请重试");
     } finally {
       setLoading(false);
     }
   };
+
+  // Creation flow ("按 JD 定制" from the dashboard) stashes the pasted JD in
+  // sessionStorage; consume it once and auto-start the analysis.
+  const autoStartRef = useRef<{ companyName: string; jobTitle: string; jobDescription: string } | null>(null);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(`jd-prefill:${resumeId}`);
+      if (!raw) return;
+      sessionStorage.removeItem(`jd-prefill:${resumeId}`);
+      const prefill = JSON.parse(raw) as { companyName?: string; jobTitle?: string; jobDescription?: string };
+      const company = prefill.companyName ?? "";
+      const job = prefill.jobTitle ?? "";
+      const jd = prefill.jobDescription ?? "";
+      if (company) setCompanyName(company);
+      if (job) setJobTitle(job);
+      if (jd) setJobDescription(jd);
+      if (job.trim() && jd.trim()) autoStartRef.current = { companyName: company, jobTitle: job, jobDescription: jd };
+    } catch {
+      /* malformed prefill — ignore */
+    }
+  }, [resumeId]);
+
+  useEffect(() => {
+    if (!hydrated || !content || !store || loading || plan) return;
+    const pending = autoStartRef.current;
+    if (!pending) return;
+    autoStartRef.current = null;
+    void generatePlan(pending);
+    // generatePlan is re-created every render; the ref guard makes re-runs no-ops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, content, store, loading, plan]);
 
   const toggleAction = (action: JdRecommendationAction) => {
     setSelected((current) => {
