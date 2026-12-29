@@ -158,6 +158,8 @@ export function TailorWorkspace({
   // Creation flow ("按 JD 定制" from the dashboard) stashes the pasted JD in
   // sessionStorage; consume it once and auto-start the analysis.
   const autoStartRef = useRef<{ companyName: string; jobTitle: string; jobDescription: string } | null>(null);
+  const [prefilled, setPrefilled] = useState(false);
+  const [showInput, setShowInput] = useState(false);
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(`jd-prefill:${resumeId}`);
@@ -170,7 +172,10 @@ export function TailorWorkspace({
       if (company) setCompanyName(company);
       if (job) setJobTitle(job);
       if (jd) setJobDescription(jd);
-      if (job.trim() && jd.trim()) autoStartRef.current = { companyName: company, jobTitle: job, jobDescription: jd };
+      if (job.trim() && jd.trim()) {
+        autoStartRef.current = { companyName: company, jobTitle: job, jobDescription: jd };
+        setPrefilled(true);
+      }
     } catch {
       /* malformed prefill — ignore */
     }
@@ -353,6 +358,28 @@ export function TailorWorkspace({
 
       <div className="mx-auto max-w-6xl px-5 py-8">
         {!plan ? (
+          prefilled && !showInput ? (
+          <section className="mx-auto flex max-w-xl flex-col items-center justify-center px-6 py-24 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-accent-ai/15 text-accent-ai">
+              {loading ? <Loader2 size={26} className="animate-spin" /> : <Sparkles size={26} />}
+            </span>
+            <h1 className="mt-5 text-xl font-semibold text-ink">{companyName ? `${companyName} · ` : ""}{jobTitle}</h1>
+            {error ? (
+              <>
+                <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+                <div className="mt-4 flex items-center gap-3">
+                  <button type="button" onClick={() => void generatePlan()} className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#26384a]">重新分析</button>
+                  <button type="button" onClick={() => setShowInput(true)} className="rounded-full px-4 py-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-white/60">修改岗位信息</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-3 text-sm text-ink-muted">正在分析岗位要求与经历证据…</p>
+                <button type="button" onClick={() => setShowInput(true)} className="mt-4 text-xs text-ink-muted underline-offset-2 hover:underline">修改岗位信息</button>
+              </>
+            )}
+          </section>
+          ) : (
           <section className="mx-auto max-w-3xl">
             <div className="mb-7 text-center">
               <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-ink text-white shadow-lg shadow-slate-400/30">
@@ -386,6 +413,7 @@ export function TailorWorkspace({
               </button>
             </div>
           </section>
+          )
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
             <div className="space-y-6">
@@ -394,7 +422,7 @@ export function TailorWorkspace({
                   <p className="text-xs font-medium uppercase tracking-[0.16em] text-ink-muted">适配方案</p>
                   <h1 className="mt-1 text-2xl font-semibold text-ink">{plan.companyName ? `${plan.companyName} · ` : ""}{plan.jobTitle}</h1>
                 </div>
-                <button type="button" onClick={() => { setPlan(null); setError(""); }} className="text-sm text-ink-muted hover:text-ink">修改岗位信息</button>
+                <button type="button" onClick={() => { setPlan(null); setError(""); setShowInput(true); }} className="text-sm text-ink-muted hover:text-ink">修改岗位信息</button>
               </div>
 
               <section className="glass-panel rounded-3xl p-5 sm:p-6">
