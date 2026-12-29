@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronRight, FolderKanban, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Briefcase, ChevronRight, FolderKanban, GraduationCap, GripVertical, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
-import { ProjectEntryFields, WorkEntryFields } from "./forms/EntryFields";
+import { EducationEntryFields, ProjectEntryFields, WorkEntryFields } from "./forms/EntryFields";
 import { SectionVersionModal } from "./SectionVersionModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EditableSectionTitle } from "./EditableSectionTitle";
@@ -13,7 +13,7 @@ import type { PhrasingUsage, UsedElsewhere } from "./hooks/usePhrasingUsage";
 import { useUnlinkPhrasingConfirmation } from "./hooks/useUnlinkPhrasingConfirmation";
 import type { SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { deleteLocalSharedEntryVersion } from "@/lib/resume/shared-library-storage";
-import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
+import type { EducationEntry, ProjectEntry, WorkEntry } from "@/lib/resume/content";
 import {
   addEntryModule,
   addEntryVersion,
@@ -86,7 +86,8 @@ export function ModularExperienceSection({
   const [manageId, setManageId] = useState<string | null>(null);
   const [removeEntryConfirm, setRemoveEntryConfirm] = useState<{ entryId: string; label: string } | null>(null);
   const { requestUnlink, unlinkDialog } = useUnlinkPhrasingConfirmation(freshUsageOf, resumeTitle);
-  const kind = sectionId === "work" ? "实习" : "项目";
+  const kind = sectionId === "work" ? "实习" : sectionId === "education" ? "教育" : "项目";
+  const versionless = sectionId === "education";
   const expandNewEntry = useRef(false);
   const lastEntryId = section.order.at(-1);
 
@@ -100,7 +101,7 @@ export function ModularExperienceSection({
     <div className="glass-panel overflow-hidden rounded-2xl">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-signal-soft text-signal">
-          {sectionId === "work" ? <Briefcase size={15} strokeWidth={2} /> : <FolderKanban size={15} strokeWidth={2} />}
+          {sectionId === "work" ? <Briefcase size={15} strokeWidth={2} /> : sectionId === "education" ? <GraduationCap size={15} strokeWidth={2} /> : <FolderKanban size={15} strokeWidth={2} />}
         </span>
         <span className="text-[13px] font-semibold text-ink">{defaultTitle}</span>
         <span className="ml-auto text-[11px] text-ink-muted">显示 {section.order.filter((id) => section.entries[id]?.enabled).length} 条</span>
@@ -115,7 +116,9 @@ export function ModularExperienceSection({
           const expanded = expandedKey === key;
           const label = sectionId === "work"
             ? ((active.content as WorkEntry).company || `实习经历 ${index + 1}`)
-            : ((active.content as ProjectEntry).name || `项目经历 ${index + 1}`);
+            : sectionId === "education"
+              ? ((active.content as EducationEntry).school || `教育经历 ${index + 1}`)
+              : ((active.content as ProjectEntry).name || `项目经历 ${index + 1}`);
           const names = entry.versions.map(({ name }) => name);
           const usageOf = (versionId: string) => usedElsewhere({ sectionId, entryId, versionId });
           const usedBy = usageOf(active.id);
@@ -172,7 +175,7 @@ export function ModularExperienceSection({
                   <ChevronRight size={14} className={clsx("shrink-0 text-ink-muted transition-transform", expanded && "rotate-90")} />
                   <span className="truncate">{label}</span>
                 </button>
-                <PhrasingSwitcher
+                {!versionless && <PhrasingSwitcher
                   label={label}
                   versions={entry.versions}
                   activeVersionId={entry.activeVersionId}
@@ -181,7 +184,7 @@ export function ModularExperienceSection({
                     void refreshUsage();
                     setManageId(entryId);
                   }}
-                />
+                />}
                 <SharedBadge usedBy={usedBy} />
                 <button
                   type="button"
@@ -198,7 +201,7 @@ export function ModularExperienceSection({
                 </button>
               </div>
 
-              {expanded && usedBy.length > 0 ? (
+              {expanded && !versionless && usedBy.length > 0 ? (
                 <div className="mt-1 rounded-xl bg-amber-50/60 px-3 py-2 pl-6">
                   <PhrasingSharedNotice
                     usedBy={usedBy}
@@ -219,6 +222,8 @@ export function ModularExperienceSection({
                 <div id={`entry-body-${entryId}`} className="mt-3 border-t border-ink-soft/10 pt-3">
                   {sectionId === "work" ? (
                     <WorkEntryFields entry={active.content as WorkEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "work", entryId, next))} />
+                  ) : sectionId === "education" ? (
+                    <EducationEntryFields entry={active.content as EducationEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "education", entryId, next))} />
                   ) : (
                     <ProjectEntryFields entry={active.content as ProjectEntry} onChange={(next) => updateStore((value) => updateActiveEntryVersionContent(value, "project", entryId, next))} />
                   )}

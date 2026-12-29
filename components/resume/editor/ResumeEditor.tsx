@@ -154,7 +154,7 @@ export function ResumeEditor({
             </p>
             {orderedSections.map((section, index) => {
               const sectionId = section.id as SectionId;
-              if (sectionId === "work" || sectionId === "project") {
+              if (sectionId === "work" || sectionId === "project" || sectionId === "education") {
                 return (
                   <ModularExperienceSection
                     key={sectionId}
