@@ -392,7 +392,7 @@ export function TailorWorkspace({
                   const checked = selected.actionIds.includes(action.id);
                   const entry = "entryId" in action ? store.entrySections[action.sectionId].entries[action.entryId] : null;
                   const activeContent = (entry?.versions.find((v) => v.id === entry.activeVersionId) ?? entry?.versions[0])?.content;
-                  const label = activeContent ? ("company" in activeContent ? activeContent.company : activeContent.name) : "";
+                  const label = activeContent ? ("company" in activeContent ? activeContent.company : "school" in activeContent ? activeContent.school : activeContent.name) : "";
                   const isRewrite = action.type === "rewrite_entry_bullet" || action.type === "rewrite_education_bullet";
                   const title = action.type === "set_entry_enabled"
                     ? `${action.enabled ? "启用" : "隐藏"}经历「${label || "未命名经历"}」`

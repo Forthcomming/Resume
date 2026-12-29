@@ -15,6 +15,7 @@ import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
 import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
+import type { EntrySectionId } from "@/lib/resume/versions";
 import { mergeSharedLibraryPreferIncoming, removeEntryVersionFromLibrary, type SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { migrateLegacyStoresForResumeIds, readLocalSharedLibrary, readResumeAssemblyConfig, saveResumeAssemblyConfig, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
 
@@ -113,7 +114,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
       .filter((item): item is { resumeId: string; assembly: NonNullable<typeof item.assembly> } => Boolean(item.assembly));
   }
 
-  async function createPhrasing(section: "work" | "project", entryId: string, baseVersionId: string, versionCount: number) {
+  async function createPhrasing(section: EntrySectionId, entryId: string, baseVersionId: string, versionCount: number) {
     if (!library) return null;
     const patch = createPhrasingPatch(library, section, entryId, baseVersionId, `写法 ${versionCount + 1}`);
     if (!patch) return null;
@@ -122,13 +123,13 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     return created.id;
   }
 
-  async function renamePhrasing(section: "work" | "project", entryId: string, versionId: string, name: string) {
+  async function renamePhrasing(section: EntrySectionId, entryId: string, versionId: string, name: string) {
     if (!library) return false;
     const patch = renamePhrasingPatch(library, section, entryId, versionId, name);
     return patch ? save(patch, "写法已重命名。") : false;
   }
 
-  async function deletePhrasing(section: "work" | "project", entryId: string, versionId: string) {
+  async function deletePhrasing(section: EntrySectionId, entryId: string, versionId: string) {
     if (!library) return false;
     let next: SharedSectionLibrary;
     try {
@@ -140,7 +141,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     return saveFull(next, "写法已删除。");
   }
 
-  async function deleteExperience(section: "work" | "project", entryId: string) {
+  async function deleteExperience(section: EntrySectionId, entryId: string) {
     if (!library) return false;
     for (const { resumeId, assembly } of localAssemblies()) {
       const bucket = assembly.entrySections[section];
@@ -155,7 +156,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     return saved;
   }
 
-  async function renameExperience(section: "work" | "project", entryId: string, name: string) {
+  async function renameExperience(section: EntrySectionId, entryId: string, name: string) {
     if (!library) return false;
     const patch = renameExperiencePatch(library, section, entryId, name);
     return patch ? save(patch, "名称已修改，所有写法同步更新。") : false;
@@ -177,7 +178,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
   const experience = entries.find((entry) => entry.section === "work" && entry.id === experienceId);
   const detail = project ?? experience;
   const term = query.trim().toLowerCase();
-  const matches = new Set(entries.filter((entry) => [entry.label, ...entry.versions.flatMap(({ role, content }) => [role, content.summary ?? "", ...content.bullets])].some((text) => text.toLowerCase().includes(term))));
+  const matches = new Set(entries.filter((entry) => [entry.label, ...entry.versions.flatMap(({ role, content }) => [role, content.summary ?? "", ...(content.bullets ?? content.notes ?? [])])].some((text) => text.toLowerCase().includes(term))));
   const visibleEntries = entries.filter((entry) => matches.has(entry));
   const headerSubtitle = detail
     ? [entryTypeLabel(detail), formatDateRange(detail.startDate, detail.endDate)].filter(Boolean).join(" · ")
@@ -464,7 +465,7 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
         <>
           {current.role && <p className="mt-3 text-xs text-ink-muted">{current.role}</p>}
           {current.content.summary && <p className="mt-3 text-sm text-ink-soft">{parseInlineBoldSegments(current.content.summary).map(({ value }) => value).join("")}</p>}
-          {current.content.bullets.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{current.content.bullets.filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bulletText(bullet)).map(({ value }) => value).join("")}</li>)}</ul>}
+          {(current.content.bullets ?? current.content.notes ?? []).length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">{(current.content.bullets ?? current.content.notes ?? []).filter(Boolean).map((bullet, index) => <li key={index}>{parseInlineBoldSegments(bulletText(bullet)).map(({ value }) => value).join("")}</li>)}</ul>}
           <div className="mt-3 flex gap-4">
             <button type="button" className="text-sm font-medium text-landing-cta" onClick={startEditing}>编辑当前写法</button>
           </div>

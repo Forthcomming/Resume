@@ -37,7 +37,7 @@ export function ExperienceLibraryPicker({ section, store, initialLibrary, update
     const version = defaultExperienceVersion(entry.versions);
     if (!version) return;
     const before = store.entrySections[section];
-    const allBullets = version.content.bullets.map((_, index) => index);
+    const allBullets = (version.content.bullets ?? []).map((_, index) => index);
     const label = entry.label || version.role || "未命名经历";
     updateStore((current) => attachLibraryExperience(current, library, section, entry.id, version.id, allBullets));
     onSwitched(`已添加「${label}」`, () =>
@@ -79,7 +79,7 @@ export function ExperienceLibraryPicker({ section, store, initialLibrary, update
               <ul className="max-h-56 space-y-1.5 overflow-auto">
                 {choices.map((entry) => {
                   const fullest = defaultExperienceVersion(entry.versions);
-                  const bulletCount = fullest?.content.bullets.length ?? 0;
+                  const bulletCount = (fullest?.content.bullets ?? fullest?.content.notes ?? []).length;
                   const role = fullest?.role ?? "";
                   const dates = formatDateRange(entry.startDate, entry.endDate);
                   return (

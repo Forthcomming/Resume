@@ -1,4 +1,4 @@
-import { emptyProjectEntry, emptyResumeContent, emptyWorkEntry, type ProjectEntry, type WorkEntry } from "./content";
+import { emptyEducationEntry, emptyProjectEntry, emptyResumeContent, emptyWorkEntry, type EducationEntry, type ProjectEntry, type WorkEntry } from "./content";
 import { normalizeMonthValue } from "./date-display";
 import {
   emptyResumeAssemblyConfig,
@@ -13,7 +13,7 @@ interface ExperienceVersion {
   id: string;
   name: string;
   role: string;
-  content: { summary?: string; bullets: string[] };
+  content: { summary?: string; bullets?: string[]; notes?: string[] };
 }
 
 interface LibraryExperience {
@@ -25,10 +25,14 @@ interface LibraryExperience {
   versions: ExperienceVersion[];
 }
 
+function lineCount(content: { bullets?: string[]; notes?: string[] }): number {
+  return (content.bullets ?? content.notes ?? []).length;
+}
+
 export function listExperiences(library: SharedSectionLibrary): LibraryExperience[] {
-  const fullestOf = <T extends { content: { bullets: string[] } }>(versions: T[]) =>
+  const fullestOf = <T extends { content: { bullets?: string[]; notes?: string[] } }>(versions: T[]) =>
     versions.reduce<T | undefined>((fullest, candidate) =>
-      !fullest || candidate.content.bullets.length >= fullest.content.bullets.length ? candidate : fullest,
+      !fullest || lineCount(candidate.content) >= lineCount(fullest.content) ? candidate : fullest,
     undefined);
   const workExperiences = Object.entries(library.entrySections.work.entries).map(([id, entry]) => {
     const fullest = fullestOf(entry.versions);
@@ -39,7 +43,7 @@ export function listExperiences(library: SharedSectionLibrary): LibraryExperienc
     };
   });
   const hasContent = (entry: LibraryExperience) =>
-    entry.label.trim() || entry.versions.some(({ role, content }) => role.trim() || content.summary?.trim() || content.bullets.some((bullet: string) => bullet.trim()));
+    entry.label.trim() || entry.versions.some(({ role, content }) => role.trim() || content.summary?.trim() || (content.bullets ?? content.notes ?? []).some((bullet: string) => bullet.trim()));
   const visibleWorkExperiences = workExperiences.filter(hasContent);
   return [
     ...visibleWorkExperiences,
@@ -51,6 +55,14 @@ export function listExperiences(library: SharedSectionLibrary): LibraryExperienc
         versions: entry.versions.map((version) => ({ ...version, role: version.content.role })),
       };
     }),
+    ...Object.entries(library.entrySections.education.entries).map(([id, entry]) => {
+      const fullest = fullestOf(entry.versions);
+      return {
+        id, section: "education" as const, label: fullest?.content.school ?? "",
+        startDate: fullest?.content.startDate ?? "", endDate: fullest?.content.endDate ?? "",
+        versions: entry.versions.map((version) => ({ ...version, role: version.content.degree || version.content.major })),
+      };
+    }),
   ].filter(hasContent);
 }
 
@@ -58,7 +70,7 @@ export function defaultExperienceVersion(versions: ExperienceVersion[]) {
   // A version made for one application may contain only a subset. Keep the
   // fuller source visible when opening the library or adding to another resume.
   return versions.reduce<ExperienceVersion | undefined>((fullest, candidate) =>
-    !fullest || candidate.content.bullets.length >= fullest.content.bullets.length ? candidate : fullest,
+    !fullest || lineCount(candidate.content) >= lineCount(fullest.content) ? candidate : fullest,
   undefined);
 }
 
@@ -90,8 +102,10 @@ export function attachLibraryExperience(
     },
   } as SectionSubVersionsStore;
 
-  const bullets = version.content.bullets.filter((_: string, index: number) => selectedBullets.includes(index));
-  if (bullets.length === version.content.bullets.length) return attached;
+  const sourceLines = "bullets" in version.content ? version.content.bullets : undefined;
+  if (!sourceLines) return attached;
+  const bullets = sourceLines.filter((_: string, index: number) => selectedBullets.includes(index));
+  if (bullets.length === sourceLines.length) return attached;
   return addEntryVersion(attached, section, id, "精选要点", { content: { ...version.content, bullets } });
 }
 
@@ -106,6 +120,7 @@ export function createExperiencePatch(
   const startDate = normalizeMonthValue(options.startDate ?? "");
   const endDate = normalizeMonthValue(options.endDate ?? "");
   if (section === "work") content.work.entries.push({ ...emptyWorkEntry(), company: label, title: role, bullets, startDate, endDate });
+  else if (section === "education") content.education.entries.push({ ...emptyEducationEntry(), school: label, major: role, notes: bullets, startDate, endDate });
   else content.project.entries.push({ ...emptyProjectEntry(), name: label, role, bullets, startDate, endDate });
   const { library } = splitStoreToLibraryAndAssembly(initSectionSubVersionsStore(content));
   const patch = emptySharedSectionLibrary();
@@ -122,7 +137,7 @@ export function updateExperienceVersion(
   section: EntrySectionId,
   id: string,
   versionId: string,
-  content: WorkEntry | ProjectEntry
+  content: WorkEntry | ProjectEntry | EducationEntry
 ): SharedSectionLibrary | null {
   const patch = emptySharedSectionLibrary();
 
@@ -140,6 +155,26 @@ export function updateExperienceVersion(
           : {
               ...version.content,
               company: next.company,
+            },
+      })),
+    };
+    return patch;
+  }
+
+  if (section === "education") {
+    const entry = library.entrySections.education.entries[id];
+    if (!entry?.versions.some((version) => version.id === versionId)) return null;
+    const next = jsonClone(content) as EducationEntry;
+    next.startDate = normalizeMonthValue(next.startDate ?? "");
+    next.endDate = normalizeMonthValue(next.endDate ?? "");
+    patch.entrySections.education.entries[id] = {
+      versions: entry.versions.map((version) => ({
+        ...version,
+        content: version.id === versionId
+          ? jsonClone(next)
+          : {
+              ...version.content,
+              school: next.school,
             },
       })),
     };
@@ -235,7 +270,9 @@ export function renameExperiencePatch(
       ...jsonClone(version),
       content: section === "work"
         ? { ...version.content, company: trimmed }
-        : { ...version.content, name: trimmed },
+        : section === "education"
+          ? { ...version.content, school: trimmed }
+          : { ...version.content, name: trimmed },
     })),
   } as never;
   return patch;

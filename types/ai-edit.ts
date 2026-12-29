@@ -12,7 +12,7 @@ export type EditTarget =
     }
   | {
       scope: "bullet";
-      sectionId: "work" | "project";
+      sectionId: "work" | "project" | "education";
       entryId: string;
       entryVersionId: string;
       bulletIndex: number;

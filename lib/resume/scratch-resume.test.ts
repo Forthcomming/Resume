@@ -6,7 +6,7 @@ import { emptySharedSectionLibrary } from "./shared-library";
 import { createSubVersion } from "./versions";
 
 describe("buildScratchResumeWorkspace", () => {
-  it("copies the newest non-empty basic info and education into independent versions", () => {
+  it("copies the newest non-empty basic info into an independent version", () => {
     const library = emptySharedSectionLibrary();
     const emptyContent = emptyResumeContent();
 
@@ -18,21 +18,32 @@ describe("buildScratchResumeWorkspace", () => {
     emptyBasic.createdAt = "2025-03-01T00:00:00.000Z";
     library.sections.basic_info.versions.push(oldBasic, newBasic, emptyBasic);
 
-    const education = createSubVersion("教育", {
-      entries: [{ ...emptyEducationEntry(), school: "示例大学" }],
-    }, "user");
-    education.createdAt = "2025-02-01T00:00:00.000Z";
-    library.sections.education.versions.push(education);
+    const result = buildScratchResumeWorkspace(library, []);
+
+    expect(result.copiedSections).toEqual(["basic_info"]);
+    expect(result.content.basic_info.name).toBe("新名字");
+    expect(result.content.basic_info.desired_position).toBe("产品经理");
+    expect(result.assembly.sections.basic_info.activeVersionId).not.toBe(newBasic.id);
+    expect(newBasic.content.name).toBe("新名字");
+  });
+
+  it("carries library education entries into the scratch resume automatically", () => {
+    const library = emptySharedSectionLibrary();
+    library.entrySections.education.entries["edu-1"] = {
+      versions: [{
+        id: "edu-1-v1",
+        name: "默认",
+        createdAt: "2025-01-01T00:00:00.000Z",
+        createdBy: "user",
+        content: { ...emptyEducationEntry(), school: "示例大学", major: "经济学" },
+      }],
+    };
 
     const result = buildScratchResumeWorkspace(library, []);
 
-    expect(result.copiedSections).toEqual(["basic_info", "education"]);
-    expect(result.content.basic_info.name).toBe("新名字");
-    expect(result.content.basic_info.desired_position).toBe("产品经理");
+    expect(result.content.education.entries).toHaveLength(1);
     expect(result.content.education.entries[0].school).toBe("示例大学");
-    expect(result.assembly.sections.basic_info.activeVersionId).not.toBe(newBasic.id);
-    expect(result.assembly.sections.education.activeVersionId).not.toBe(education.id);
-    expect(newBasic.content.name).toBe("新名字");
+    expect(result.assembly.entrySections.education.entries["edu-1"]).toBeUndefined();
   });
 
   it("keeps selected work experiences while leaving unselected stable sections blank", () => {

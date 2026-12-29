@@ -792,7 +792,7 @@ function sanitizeEntrySection(
 export function sanitizeSectionSubVersionsStore(
   store: SectionSubVersionsStore
 ): SectionSubVersionsStore {
-  return {
+  const result: SectionSubVersionsStore = {
     schemaVersion: 2,
     sectionOrder: sanitizeSectionOrder(store.sectionOrder),
     sectionTitles: sanitizeSectionTitles(store.sectionTitles),
@@ -810,6 +810,20 @@ export function sanitizeSectionSubVersionsStore(
       education: sanitizeEntrySection("education", store.entrySections?.education),
     },
   };
+  // Legacy migration: education used to live in the flat section bucket. When the
+  // entry-module section is empty, adopt the newest non-empty bucket version's entries.
+  if (result.entrySections.education.order.length === 0) {
+    const legacy = [...result.sections.education.versions]
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .find((version) => version.content.entries.some((entry) => entry.school.trim() || entry.major.trim()));
+    if (legacy) {
+      result.entrySections.education = createEntrySectionFromFlat(
+        "education",
+        legacy.content.entries.filter((entry) => entry.school.trim() || entry.major.trim())
+      ) as SectionSubVersionsStore["entrySections"]["education"];
+    }
+  }
+  return result;
 }
 
 /** Parse and sanitize a raw version_store blob (DB / network). Returns null if invalid. */

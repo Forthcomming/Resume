@@ -1,7 +1,6 @@
 import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
 import {
   addEntryVersion,
-  addSectionSubVersion,
   sanitizeSectionSubVersionsStore,
   setActiveEntryVersion,
   setActiveSectionVersion,
@@ -33,7 +32,6 @@ export function defaultTailoredResumeTitle(companyName: string, jobTitle: string
 }
 
 type EntryRewrite = Extract<JdRecommendationAction, { type: "rewrite_entry_bullet" }>;
-type EducationRewrite = Extract<JdRecommendationAction, { type: "rewrite_education_bullet" }>;
 
 export function applyTailoringActions(sourceStore: SectionSubVersionsStore, actions: JdRecommendationAction[], versionName: string): SectionSubVersionsStore {
   let result = sanitizeSectionSubVersionsStore(sourceStore);
@@ -55,43 +53,28 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
   }
 
   const rewrites = new Map<string, EntryRewrite[]>();
-  const education: EducationRewrite[] = [];
   for (const action of actions) {
     if (action.type === "rewrite_entry_bullet") {
       if (finalEnabled.get(`${action.sectionId}:${action.entryId}`) === false) continue;
       const key = `${action.sectionId}:${action.entryId}:${action.versionId}`;
       rewrites.set(key, [...(rewrites.get(key) ?? []), action]);
-    } else if (action.type === "rewrite_education_bullet") education.push(action);
+    }
   }
   for (const group of Array.from(rewrites.values())) {
     const first = group[0]; const entry = result.entrySections[first.sectionId].entries[first.entryId];
     const source = entry?.versions.find((version) => version.id === first.versionId);
     if (!entry || !source) throw new Error("推荐经历版本不存在");
-    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntry | ProjectEntry;
+    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntry | ProjectEntry | import("@/lib/resume/content").EducationEntry;
+    // Education entries store their bullet-like lines in `notes`.
+    const lines = "bullets" in next ? next.bullets : next.notes;
     for (const action of group) {
-      if (next.bullets[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
-      next.bullets[action.bulletIndex] = action.suggested.trim();
+      if (lines[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
+      lines[action.bulletIndex] = action.suggested.trim();
     }
     // Add a NEW shared-library version; never mutate source version.content.
     result = addEntryVersion(result, first.sectionId, first.entryId, versionName, {
       content: next,
       createdBy: "ai",
-    });
-  }
-  if (education.length) {
-    const bucket = result.sections.education;
-    const source = bucket.versions.find((version) => version.id === education[0].versionId);
-    if (!source) throw new Error("推荐教育版本不存在");
-    const content = JSON.parse(JSON.stringify(source.content)) as ResumeContent["education"];
-    for (const action of education) {
-      if (content.entries[action.entryIndex]?.notes[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
-      content.entries[action.entryIndex].notes[action.bulletIndex] = action.suggested.trim();
-    }
-    // New education version only; leave the shared source version untouched.
-    result = addSectionSubVersion(result, "education", versionName, {
-      content,
-      createdBy: "ai",
-      activate: true,
     });
   }
   return result;

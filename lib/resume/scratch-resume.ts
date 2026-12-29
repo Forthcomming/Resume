@@ -1,4 +1,4 @@
-import type { BasicInfoContent, EducationContent, ResumeContent } from "./content";
+import type { BasicInfoContent, ResumeContent } from "./content";
 import { assemblyWithLibraryExperiences } from "./experience-library";
 import {
   composeContentFromLibraryAndAssembly,
@@ -7,17 +7,10 @@ import {
 } from "./shared-library";
 import { createSubVersion, type EntrySectionId, type SectionSubVersion } from "./versions";
 
-type StableSectionId = "basic_info" | "education";
+type StableSectionId = "basic_info";
 
 function hasBasicInfoContent(content: BasicInfoContent): boolean {
   return Object.values(content).some((value) => typeof value === "string" && value.trim().length > 0);
-}
-
-function hasEducationContent(content: EducationContent): boolean {
-  return content.entries.some((entry) =>
-    [entry.school, entry.schoolTag, entry.major, entry.degree, entry.studyType, entry.college, entry.city, entry.startDate, entry.endDate, entry.gpa]
-      .some((value) => value.trim().length > 0) || entry.notes.some((note) => note.trim().length > 0)
-  );
 }
 
 function newestNonEmpty<T>(versions: SectionSubVersion<T>[], hasContent: (content: T) => boolean) {
@@ -46,14 +39,6 @@ export function buildScratchResumeWorkspace(
     library.sections.basic_info.versions.push(copy);
     assembly.sections.basic_info.activeVersionId = copy.id;
     copiedSections.push("basic_info");
-  }
-
-  const education = newestNonEmpty(library.sections.education.versions, hasEducationContent);
-  if (education) {
-    const copy = createSubVersion("默认", education.content, "user");
-    library.sections.education.versions.push(copy);
-    assembly.sections.education.activeVersionId = copy.id;
-    copiedSections.push("education");
   }
 
   return {

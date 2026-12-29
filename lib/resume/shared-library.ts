@@ -1,4 +1,4 @@
-import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
+import { emptyEducationEntry, type EducationEntry, type ProjectEntry, type ResumeContent, type WorkEntry } from "@/lib/resume/content";
 import {
   SECTION_IDS,
   composeFromSectionSubVersions,
@@ -30,6 +30,9 @@ export type SharedSectionLibrary = {
     project: {
       entries: Record<string, { versions: EntryVersion<ProjectEntry>[] }>;
     };
+    education: {
+      entries: Record<string, { versions: EntryVersion<EducationEntry>[] }>;
+    };
   };
 };
 
@@ -44,6 +47,10 @@ export type ResumeAssemblyConfig = {
       entries: Record<string, { enabled: boolean; activeVersionId: string }>;
     };
     project: {
+      order: string[];
+      entries: Record<string, { enabled: boolean; activeVersionId: string }>;
+    };
+    education: {
       order: string[];
       entries: Record<string, { enabled: boolean; activeVersionId: string }>;
     };
@@ -74,6 +81,7 @@ export function emptySharedSectionLibrary(): SharedSectionLibrary {
     entrySections: {
       work: { entries: {} },
       project: { entries: {} },
+      education: { entries: {} },
     },
   };
 }
@@ -87,6 +95,7 @@ export function emptyResumeAssemblyConfig(): ResumeAssemblyConfig {
     entrySections: {
       work: { order: [], entries: {} },
       project: { order: [], entries: {} },
+      education: { order: [], entries: {} },
     },
   };
 }
@@ -176,6 +185,33 @@ export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
     };
   }
 
+  const educationEntries = sanitizeLibraryEntryMap<EducationEntry>(
+    value.entrySections?.education?.entries,
+    emptyEducationEntry()
+  );
+  // Legacy migration: education entries used to live inside the flat education
+  // section bucket. When no education entries exist yet, adopt the newest
+  // non-empty bucket version's entries as single-phrasing library entries.
+  if (Object.keys(educationEntries).length === 0) {
+    const legacy = [...(looseSections(sections).education.versions as SectionSubVersion<ResumeContent["education"]>[])]
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .find((version) => version.content.entries.some((entry) => entry.school.trim() || entry.major.trim()));
+    if (legacy) {
+      legacy.content.entries.forEach((entry, index) => {
+        if (!entry.school.trim() && !entry.major.trim()) return;
+        educationEntries[`edu-migrated-${index + 1}`] = {
+          versions: [{
+            id: `edu-migrated-${index + 1}-v1`,
+            name: "默认",
+            createdAt: legacy.createdAt,
+            createdBy: "user",
+            content: { ...emptyEducationEntry(), ...jsonClone(entry) },
+          }],
+        };
+      });
+    }
+  }
+
   return {
     schemaVersion: SHARED_LIBRARY_SCHEMA,
     sections,
@@ -197,6 +233,9 @@ export function parseSharedSectionLibrary(raw: unknown): SharedSectionLibrary {
           { name: "", startDate: "", endDate: "", link: "", role: "", summary: "", techStack: [], bullets: [] }
         ),
       },
+      education: {
+        entries: educationEntries,
+      },
     },
   };
 }
@@ -214,7 +253,10 @@ function jsonClone<T>(value: T): T {
 }
 
 function splitEntrySection<TEntry>(
-  section: SectionSubVersionsStore["entrySections"]["work"] | SectionSubVersionsStore["entrySections"]["project"]
+  section:
+    | SectionSubVersionsStore["entrySections"]["work"]
+    | SectionSubVersionsStore["entrySections"]["project"]
+    | SectionSubVersionsStore["entrySections"]["education"]
 ): {
   libraryEntries: Record<string, { versions: EntryVersion<TEntry>[] }>;
   assembly: {
@@ -277,6 +319,7 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
 
   const work = splitEntrySection<WorkEntry>(store.entrySections.work);
   const project = splitEntrySection<ProjectEntry>(store.entrySections.project);
+  const education = splitEntrySection<EducationEntry>(store.entrySections.education);
 
   return {
     library: {
@@ -285,6 +328,7 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
       entrySections: {
         work: { entries: work.libraryEntries },
         project: { entries: project.libraryEntries },
+        education: { entries: education.libraryEntries },
       },
     },
     assembly: {
@@ -295,6 +339,7 @@ export function splitStoreToLibraryAndAssembly(store: SectionSubVersionsStore): 
       entrySections: {
         work: work.assembly,
         project: project.assembly,
+        education: education.assembly,
       },
     },
   };
@@ -375,8 +420,35 @@ export function projectStoreFromLibraryAndAssembly(
         library.entrySections.project.entries,
         assembly.entrySections.project
       ) as unknown as SectionSubVersionsStore["entrySections"]["project"],
+      education: projectEntrySection(
+        library.entrySections.education.entries,
+        educationAssemblyWithDefaults(library, assembly)
+      ) as unknown as SectionSubVersionsStore["entrySections"]["education"],
     },
   };
+}
+
+/**
+ * Assemblies saved before education entered the library carry no education
+ * pointers. Education is near-universal content, so legacy/blank assemblies
+ * adopt every library education entry as enabled. Once any pointer exists the
+ * user's explicit selection is authoritative.
+ */
+function educationAssemblyWithDefaults(
+  library: SharedSectionLibrary,
+  assembly: ResumeAssemblyConfig
+): ResumeAssemblyConfig["entrySections"]["education"] {
+  const current = assembly.entrySections.education;
+  if (current.order.length > 0 || Object.keys(current.entries).length > 0) return current;
+  const order: string[] = [];
+  const entries: Record<string, { enabled: boolean; activeVersionId: string }> = {};
+  for (const [id, entry] of Object.entries(library.entrySections.education.entries)) {
+    const firstVersion = entry.versions[0];
+    if (!firstVersion) continue;
+    order.push(id);
+    entries[id] = { enabled: true, activeVersionId: firstVersion.id };
+  }
+  return { order, entries };
 }
 
 /** Compose ResumeContent via project → existing composeFromSectionSubVersions. */
@@ -446,6 +518,10 @@ function mergeLibraries(
   mergeEntryMaps(
     target.entrySections.project.entries,
     incoming.entrySections.project.entries
+  );
+  mergeEntryMaps(
+    target.entrySections.education.entries,
+    incoming.entrySections.education.entries
   );
 }
 
@@ -529,6 +605,12 @@ export function mergeSharedLibraryPreferIncoming(
           safeIncoming.entrySections.project.entries
         ),
       },
+      education: {
+        entries: preferIncomingEntryMaps(
+          safeBase.entrySections.education.entries,
+          safeIncoming.entrySections.education.entries
+        ),
+      },
     },
   };
 }
@@ -548,9 +630,9 @@ function preserveConflictingEntryVersionIds(
   assembly: ResumeAssemblyConfig,
   resumeId: string
 ): void {
-  for (const sectionId of ["work", "project"] as const) {
-    const incomingEntries = incoming.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry>[] }>;
-    const existingEntries = library.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry>[] }>;
+  for (const sectionId of ["work", "project", "education"] as const) {
+    const incomingEntries = incoming.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry | EducationEntry>[] }>;
+    const existingEntries = library.entrySections[sectionId].entries as Record<string, { versions: EntryVersion<WorkEntry | ProjectEntry | EducationEntry>[] }>;
     for (const [entryId, entry] of Object.entries(incomingEntries)) {
       const existing = existingEntries[entryId];
       if (!existing) continue;
