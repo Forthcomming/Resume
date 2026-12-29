@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Info, Undo2, X } from "lucide-react";
 import { EditorTopBar } from "./EditorTopBar";
-import { JDTailorEntry } from "./JDTailorEntry";
 import { ModularExperienceSection } from "./ModularExperienceSection";
 import { ResumePreview } from "./ResumePreview";
 import { SectionEditorCard } from "./SectionEditorCard";
@@ -256,12 +255,6 @@ export function ResumeEditor({
             </div>
           ) : null}
           </div>
-          <JDTailorEntry
-            resumeId={id}
-            title={persistence.resumeTitle}
-            saveState={persistence.saveState}
-            onRetrySave={persistence.retrySave}
-          />
         </div>
 
         <div ref={previewStage} id="resume-preview-pane" className={`${showPreview ? "block" : "hidden lg:block"} resume-print-stage desk-grid w-full min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-gutter:stable] lg:flex-1 lg:px-10 print:block`}>
