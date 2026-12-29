@@ -3,18 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Briefcase, ChevronRight, Folder, Pencil, Plus, Search, X } from "lucide-react";
+import { Briefcase, ChevronRight, Folder, GraduationCap, Pencil, Plus, Search, X } from "lucide-react";
 import { replaceExperienceLibrary, saveExperiencePatch } from "@/app/experiences/actions";
 import { ConfirmDialog } from "@/components/experiences/ConfirmDialog";
 import { NoticeToast, type Notice } from "@/components/experiences/NoticeToast";
 import { DateRangeField } from "@/components/resume/editor/forms/DateRangeField";
-import { ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
+import { EducationEntryFields, ProjectEntryFields, WorkEntryFields } from "@/components/resume/editor/forms/EntryFields";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { countExperienceUsage, createExperiencePatch, createPhrasingPatch, defaultExperienceVersion, deleteExperienceFromLibrary, listExperiences, renameExperiencePatch, renamePhrasingPatch, updateExperienceVersion } from "@/lib/resume/experience-library";
 import { bulletText } from "@/lib/resume/bullet-lines";
 import { parseInlineBoldSegments } from "@/lib/resume/inline-bold";
 import { readLocalResumeIndex } from "@/lib/resume/local-storage";
-import type { ProjectEntry, WorkEntry } from "@/lib/resume/content";
+import type { EducationEntry, ProjectEntry, WorkEntry } from "@/lib/resume/content";
 import type { EntrySectionId } from "@/lib/resume/versions";
 import { mergeSharedLibraryPreferIncoming, removeEntryVersionFromLibrary, type SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { migrateLegacyStoresForResumeIds, readLocalSharedLibrary, readResumeAssemblyConfig, saveResumeAssemblyConfig, writeLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
@@ -23,19 +23,20 @@ const control = "glass-control w-full rounded-xl px-3 py-2 text-sm text-ink";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-signal px-4 py-2 text-sm font-medium text-white shadow-[0_4px_14px_rgba(124,92,252,0.35)] disabled:opacity-50";
 type Experience = ReturnType<typeof listExperiences>[number];
 
-function experienceHref(experienceId?: string, projectId?: string) {
+function experienceHref(experienceId?: string, projectId?: string, educationId?: string) {
   const params = new URLSearchParams();
   if (experienceId) params.set("experience", experienceId);
   if (projectId) params.set("project", projectId);
+  if (educationId) params.set("education", educationId);
   return params.size ? `/experiences?${params}` : "/experiences";
 }
 
 function entryTitle(entry: Experience) {
-  return entry.label || defaultExperienceVersion(entry.versions)?.role || (entry.section === "work" ? "未命名经历" : "未命名项目");
+  return entry.label || defaultExperienceVersion(entry.versions)?.role || (entry.section === "work" ? "未命名经历" : entry.section === "education" ? "未命名学校" : "未命名项目");
 }
 
 function entryTypeLabel(entry: Experience) {
-  return entry.section === "work" ? "实习" : "项目";
+  return entry.section === "work" ? "实习" : entry.section === "education" ? "教育" : "项目";
 }
 
 export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSectionLibrary | null }) {
@@ -43,6 +44,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
   const params = useSearchParams();
   const experienceId = params.get("experience");
   const projectId = params.get("project");
+  const educationId = params.get("education");
   const [library, setLibrary] = useState(initialLibrary);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -55,7 +57,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
     setCreating(false);
     setNotice(null);
     setRenamingExp(false);
-  }, [experienceId, projectId]);
+  }, [experienceId, projectId, educationId]);
 
   useEffect(() => {
     if (!notice) return;
@@ -176,7 +178,8 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
   const entries = library ? listExperiences(library) : [];
   const project = entries.find((entry) => entry.section === "project" && entry.id === projectId);
   const experience = entries.find((entry) => entry.section === "work" && entry.id === experienceId);
-  const detail = project ?? experience;
+  const education = entries.find((entry) => entry.section === "education" && entry.id === educationId);
+  const detail = project ?? experience ?? education;
   const term = query.trim().toLowerCase();
   const matches = new Set(entries.filter((entry) => [entry.label, ...entry.versions.flatMap(({ role, content }) => [role, content.summary ?? "", ...(content.bullets ?? content.notes ?? [])])].some((text) => text.toLowerCase().includes(term))));
   const visibleEntries = entries.filter((entry) => matches.has(entry));
@@ -248,7 +251,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
           onDeletePhrasing={(versionId) => deletePhrasing(detail.section, detail.id, versionId)}
           onDeleteExperience={() => deleteExperience(detail.section, detail.id)} />
       </div> : <div className="mt-5 space-y-3">
-        {visibleEntries.map((entry) => <ExperienceLink key={`${entry.section}:${entry.id}`} entry={entry} href={entry.section === "work" ? experienceHref(entry.id) : experienceHref(undefined, entry.id)} />)}
+        {visibleEntries.map((entry) => <ExperienceLink key={`${entry.section}:${entry.id}`} entry={entry} href={entry.section === "work" ? experienceHref(entry.id) : entry.section === "education" ? experienceHref(undefined, undefined, entry.id) : experienceHref(undefined, entry.id)} />)}
         {library && visibleEntries.length === 0 && (
           <div className="glass-panel rounded-2xl px-6 py-10 text-center text-sm text-ink-muted">
             {entries.length > 0 ? "没有找到匹配的经历素材。" : <>可以记录一段经历素材，也可以从「我的简历」导入。<Link href="/dashboard" className="ml-1 font-medium text-landing-cta">前往我的简历</Link></>}
@@ -260,7 +263,7 @@ export function ExperienceLibrary({ initialLibrary }: { initialLibrary: SharedSe
 }
 
 type CreateExperienceDraft = {
-  section: "work" | "project";
+  section: EntrySectionId;
   label: string;
   role: string;
   bulletsText: string;
@@ -286,9 +289,9 @@ function CreateExperienceForm({ busy, onCancel, onCreate }: {
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void onCreate(draft); }} className="glass-panel mt-5 grid gap-3 rounded-2xl p-4 sm:grid-cols-2">
-      <label className="space-y-1 text-sm text-ink-soft">素材类型<select value={draft.section} onChange={(event) => update("section", event.target.value === "project" ? "project" : "work")} className={control}><option value="work">实习</option><option value="project">项目</option></select></label>
-      <label className="space-y-1 text-sm text-ink-soft">公司或项目名称<input required value={draft.label} onChange={(event) => update("label", event.target.value)} autoFocus className={control} /></label>
-      <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">职位或角色<input value={draft.role} onChange={(event) => update("role", event.target.value)} className={control} /></label>
+      <label className="space-y-1 text-sm text-ink-soft">素材类型<select value={draft.section} onChange={(event) => update("section", event.target.value as EntrySectionId)} className={control}><option value="work">实习</option><option value="project">项目</option><option value="education">教育</option></select></label>
+      <label className="space-y-1 text-sm text-ink-soft">公司或项目名称<input required value={draft.label} onChange={(event) => update("label", event.target.value)} autoFocus className={control} placeholder={draft.section === "education" ? "学校名称" : ""} /></label>
+      <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">职位或角色<input value={draft.role} onChange={(event) => update("role", event.target.value)} className={control} placeholder={draft.section === "education" ? "专业" : ""} /></label>
       <div className="sm:col-span-2"><DateRangeField label="时间" startDate={draft.startDate} endDate={draft.endDate} onChange={(startDate, endDate) => setDraft((current) => ({ ...current, startDate, endDate }))} /></div>
       <label className="space-y-1 text-sm text-ink-soft sm:col-span-2">经历要点<textarea value={draft.bulletsText} onChange={(event) => update("bulletsText", event.target.value)} rows={3} className={control} placeholder="每行写一条做过的事或取得的结果" /></label>
       <div className="flex justify-end gap-3 sm:col-span-2">
@@ -300,13 +303,13 @@ function CreateExperienceForm({ busy, onCancel, onCreate }: {
 }
 
 function ExperienceLink({ entry, href }: { entry: Experience; href: string }) {
-  const Icon = entry.section === "work" ? Briefcase : Folder;
+  const Icon = entry.section === "work" ? Briefcase : entry.section === "education" ? GraduationCap : Folder;
   const subtitle = [defaultExperienceVersion(entry.versions)?.role, formatDateRange(entry.startDate, entry.endDate)].filter(Boolean).join(" · ");
   const typeLabel = entryTypeLabel(entry);
   return <Link href={href} className="glass-panel flex items-center gap-3 rounded-2xl p-4 hover:bg-white">
     <Icon size={18} aria-hidden className="shrink-0 text-ink-soft" />
     <span className="min-w-0 flex-1"><span className="block font-semibold text-ink">{entryTitle(entry)}</span>{subtitle && <span className="block text-xs text-ink-muted">{subtitle}</span>}</span>
-    <span className="shrink-0 text-right text-xs leading-4 text-ink-muted"><span className="block">{typeLabel}</span><span className="block">{entry.versions.length} 种写法</span></span>
+    <span className="shrink-0 text-right text-xs leading-4 text-ink-muted"><span className="block">{typeLabel}</span><span className="block">{entry.section === "education" ? "" : `${entry.versions.length} 种写法`}</span></span>
     <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-muted" />
   </Link>;
 }
@@ -315,14 +318,14 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
   entry: ReturnType<typeof listExperiences>[number];
   busy: boolean;
   usageCount: number;
-  onUpdateVersion: (versionId: string, content: WorkEntry | ProjectEntry) => Promise<boolean>;
+  onUpdateVersion: (versionId: string, content: WorkEntry | ProjectEntry | EducationEntry) => Promise<boolean>;
   onCreatePhrasing: (baseVersionId: string) => Promise<string | null>;
   onRenamePhrasing: (versionId: string, name: string) => Promise<boolean>;
   onDeletePhrasing: (versionId: string) => Promise<boolean>;
   onDeleteExperience: () => Promise<boolean>;
 }) {
   const [versionId, setVersionId] = useState("");
-  const [draft, setDraft] = useState<WorkEntry | ProjectEntry | null>(null);
+  const [draft, setDraft] = useState<WorkEntry | ProjectEntry | EducationEntry | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [confirming, setConfirming] = useState<
@@ -335,7 +338,7 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
   if (!current) return null;
 
   const startEditing = () => {
-    setDraft(JSON.parse(JSON.stringify(current.content)) as WorkEntry | ProjectEntry);
+    setDraft(JSON.parse(JSON.stringify(current.content)) as WorkEntry | ProjectEntry | EducationEntry);
   };
 
   const guardDraft = (action: () => void) => {
@@ -415,13 +418,14 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
   };
 
   const dialogProps = confirmDialogProps();
+  const versionless = entry.section === "education";
 
   const activeTabClass = "flex items-center gap-1 rounded-lg bg-ink pl-3 pr-1.5 py-1.5 text-sm text-white";
   const iconButton = "rounded p-0.5 text-white/70 transition-colors hover:bg-white/15 hover:text-white";
 
   return (
     <article className="glass-panel rounded-2xl p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
+      {!versionless && <><div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-ink">可用写法</h2>
         <span className="text-xs text-ink-muted">同一段经历的不同表达版本，制作简历时可选其一</span>
       </div>
@@ -447,11 +451,13 @@ function ExperienceCard({ entry, busy, usageCount, onUpdateVersion, onCreatePhra
           <button key={version.id} type="button" aria-pressed="false" onClick={() => switchVersion(version.id)} className="glass-control rounded-lg px-3 py-1.5 text-sm text-ink-soft">{version.name}</button>
         ))}
         <button type="button" aria-label="新建写法" title="以当前写法为底本新建" onClick={() => void createPhrasing()} className="glass-control flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-ink-soft hover:text-ink"><Plus size={14} aria-hidden />新写法</button>
-      </div>
+      </div></>}
       {draft ? (
         <div className="mt-4">
           {entry.section === "work" ? (
             <WorkEntryFields entry={draft as WorkEntry} onChange={(next) => setDraft(next)} identityLocked />
+          ) : entry.section === "education" ? (
+            <EducationEntryFields entry={draft as EducationEntry} onChange={(next) => setDraft(next)} identityLocked />
           ) : (
             <ProjectEntryFields entry={draft as ProjectEntry} onChange={(next) => setDraft(next)} identityLocked />
           )}
