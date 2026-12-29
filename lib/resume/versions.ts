@@ -1,9 +1,11 @@
 import {
+  emptyEducationEntry,
   emptyResumeContent,
   emptyProjectEntry,
   emptyWorkEntry,
   normalizeResumeContent,
   normalizeSectionContent,
+  type EducationEntry,
   type ProjectEntry,
   type ResumeContent,
   type WorkEntry,
@@ -29,8 +31,11 @@ export interface SectionBucket<T = unknown> {
   versions: SectionSubVersion<T>[];
 }
 
-export type EntrySectionId = "work" | "project";
+export type EntrySectionId = "work" | "project" | "education";
 export type StandardSectionId = Exclude<SectionId, EntrySectionId>;
+
+/** Any entry-module content shape across work/project/education. */
+export type AnyEntryContent = WorkEntry | ProjectEntry | EducationEntry;
 
 export type EntryVersion<T> = SectionSubVersion<T>;
 
@@ -61,6 +66,7 @@ export interface SectionSubVersionsStore {
   entrySections: {
     work: EntrySectionStore<WorkEntry>;
     project: EntrySectionStore<ProjectEntry>;
+    education: EntrySectionStore<EducationEntry>;
   };
 }
 
@@ -198,11 +204,17 @@ function stableId(value: string): string {
  * Deliberately avoids normalizeWorkEntry/normalizeProjectEntry so migration
  * never triggers first-bullet summary promotion — existing data keeps its shape.
  */
+function emptyEntryForSection(sectionId: EntrySectionId): AnyEntryContent {
+  if (sectionId === "work") return emptyWorkEntry();
+  if (sectionId === "project") return emptyProjectEntry();
+  return emptyEducationEntry();
+}
+
 function mergeLegacyEntryContent(
-  emptyEntry: () => WorkEntry | ProjectEntry,
+  emptyEntry: () => AnyEntryContent,
   facts: unknown,
   content: unknown
-): WorkEntry | ProjectEntry {
+): AnyEntryContent {
   const base = emptyEntry() as unknown as Record<string, unknown>;
   const source = {
     ...((facts && typeof facts === "object" ? facts : {}) as Record<string, unknown>),
@@ -217,7 +229,7 @@ function mergeLegacyEntryContent(
       merged[key] = value;
     }
   }
-  return merged as unknown as WorkEntry | ProjectEntry;
+  return merged as unknown as AnyEntryContent;
 }
 
 function identityPart(value: string): string {
@@ -229,12 +241,20 @@ function monthIdentityValue(value: string): string {
   return /^\d{4}-\d{2}$/.test(normalized) ? normalized : "";
 }
 
-function entryIdentity(sectionId: EntrySectionId, entry: WorkEntry | ProjectEntry): string {
+function entryIdentity(sectionId: EntrySectionId, entry: AnyEntryContent): string {
   if (sectionId === "work") {
     const company = identityPart((entry as WorkEntry).company);
     const startMonth = monthIdentityValue(entry.startDate);
     if (company && startMonth) return [company, startMonth].join("|");
     return [company, startMonth, "content", stableHash(variantSignature(entry))].join("|");
+  }
+  if (sectionId === "education") {
+    const school = identityPart((entry as EducationEntry).school);
+    return [
+      school,
+      identityPart((entry as EducationEntry).major),
+      identityPart((entry as EducationEntry).degree),
+    ].join("|");
   }
   return [
     identityPart((entry as ProjectEntry).name),
@@ -264,10 +284,14 @@ function createEntrySectionFromFlat(
   entries: ProjectEntry[]
 ): EntrySectionStore<ProjectEntry>;
 function createEntrySectionFromFlat(
+  sectionId: "education",
+  entries: EducationEntry[]
+): EntrySectionStore<EducationEntry>;
+function createEntrySectionFromFlat(
   sectionId: EntrySectionId,
-  entries: Array<WorkEntry | ProjectEntry>
-): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
-  const result: EntrySectionStore<WorkEntry | ProjectEntry> = { order: [], entries: {} };
+  entries: AnyEntryContent[]
+): EntrySectionStore<AnyEntryContent> {
+  const result: EntrySectionStore<AnyEntryContent> = { order: [], entries: {} };
   const counts = new Map<string, number>();
   entries.forEach((entry) => {
     const identity = entryIdentity(sectionId, entry);
@@ -288,7 +312,7 @@ function createEntrySectionFromFlat(
       versions: [version],
     };
   });
-  return result as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
+  return result;
 }
 
 function emptyBucket<K extends SectionId>(
@@ -362,6 +386,7 @@ export function initSectionSubVersionsStore(
     entrySections: {
       work: createEntrySectionFromFlat("work", normalized.work.entries),
       project: createEntrySectionFromFlat("project", normalized.project.entries),
+      education: createEntrySectionFromFlat("education", normalized.education.entries),
     },
   };
 }
@@ -375,7 +400,8 @@ export function isSectionSubVersionsStore(
     v.schemaVersion === 2 &&
     !!v.sections?.basic_info?.versions &&
     !!v.entrySections?.work?.entries &&
-    !!v.entrySections?.project?.entries
+    !!v.entrySections?.project?.entries &&
+    !!v.entrySections?.education?.entries
   );
 }
 
@@ -394,6 +420,10 @@ export type ParsedResumeAssemblyConfig = {
       entries: Record<string, { enabled: boolean; activeVersionId: string }>;
     };
     project: {
+      order: string[];
+      entries: Record<string, { enabled: boolean; activeVersionId: string }>;
+    };
+    education: {
       order: string[];
       entries: Record<string, { enabled: boolean; activeVersionId: string }>;
     };
@@ -435,11 +465,14 @@ export function isResumeAssemblyConfig(
     | {
         work?: { order?: unknown; entries?: Record<string, unknown> };
         project?: { order?: unknown; entries?: Record<string, unknown> };
+        education?: { order?: unknown; entries?: Record<string, unknown> };
       }
     | undefined;
   if (!entrySections?.work || !entrySections?.project) return false;
   if (!Array.isArray(entrySections.work.order)) return false;
   if (!Array.isArray(entrySections.project.order)) return false;
+  // Pre-migration assemblies have no education pointers; treat missing as valid.
+  if (entrySections.education && !Array.isArray(entrySections.education.order)) return false;
   if (!entrySections.work.entries || typeof entrySections.work.entries !== "object") {
     return false;
   }
@@ -454,6 +487,12 @@ export function isResumeAssemblyConfig(
   }
   for (const entry of Object.values(entrySections.project.entries)) {
     if (!isAssemblyEntryPointer(entry)) return false;
+  }
+  if (entrySections.education?.entries) {
+    if (typeof entrySections.education.entries !== "object") return false;
+    for (const entry of Object.values(entrySections.education.entries)) {
+      if (!isAssemblyEntryPointer(entry)) return false;
+    }
   }
   return true;
 }
@@ -509,6 +548,10 @@ export function parseResumeAssemblyConfig(
       project: sanitizeAssemblyEntryPointers(
         raw.entrySections.project.order,
         raw.entrySections.project.entries as Record<string, unknown>
+      ),
+      education: sanitizeAssemblyEntryPointers(
+        raw.entrySections.education?.order,
+        raw.entrySections.education?.entries as Record<string, unknown> | undefined
       ),
     },
   };
@@ -585,10 +628,14 @@ function migrateEntrySectionV1(
   bucket: SectionBucket<ResumeContent["project"]>
 ): EntrySectionStore<ProjectEntry>;
 function migrateEntrySectionV1(
+  sectionId: "education",
+  bucket: SectionBucket<ResumeContent["education"]>
+): EntrySectionStore<EducationEntry>;
+function migrateEntrySectionV1(
   sectionId: EntrySectionId,
   bucket: SectionBucket<ResumeContent[EntrySectionId]>
-): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
-  const result: EntrySectionStore<WorkEntry | ProjectEntry> = { order: [], entries: {} };
+): EntrySectionStore<AnyEntryContent> {
+  const result: EntrySectionStore<AnyEntryContent> = { order: [], entries: {} };
   const active = bucket.versions.find((version) => version.id === bucket.activeVersionId) ?? bucket.versions[0];
   const orderedVersions = active
     ? [active, ...bucket.versions.filter((version) => version.id !== active.id)]
@@ -597,7 +644,7 @@ function migrateEntrySectionV1(
   for (const sectionVersion of orderedVersions) {
     const counts = new Map<string, number>();
     for (const rawEntry of sectionVersion.content.entries) {
-      const entry = rawEntry as WorkEntry | ProjectEntry;
+      const entry = rawEntry as AnyEntryContent;
       const identity = entryIdentity(sectionId, entry);
       const ordinal = (counts.get(identity) ?? 0) + 1;
       counts.set(identity, ordinal);
@@ -635,7 +682,7 @@ function migrateEntrySectionV1(
       }
     }
   }
-  return result as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
+  return result;
 }
 
 export function migrateSectionStoreV1(
@@ -649,6 +696,7 @@ export function migrateSectionStoreV1(
     entrySections: {
       work: migrateEntrySectionV1("work", store.sections.work),
       project: migrateEntrySectionV1("project", store.sections.project),
+      education: migrateEntrySectionV1("education", store.sections.education),
     },
   });
 }
@@ -703,12 +751,16 @@ function sanitizeEntrySection(
   value: unknown
 ): EntrySectionStore<ProjectEntry>;
 function sanitizeEntrySection(
+  sectionId: "education",
+  value: unknown
+): EntrySectionStore<EducationEntry>;
+function sanitizeEntrySection(
   sectionId: EntrySectionId,
   value: unknown
-): EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry> {
+): EntrySectionStore<AnyEntryContent> {
   const legacy = (value ?? {}) as { order?: string[]; entries?: Record<string, LegacyEntryModuleShape> };
-  const emptyEntry = sectionId === "work" ? emptyWorkEntry : emptyProjectEntry;
-  const entries: Record<string, EntryModule<WorkEntry | ProjectEntry>> = {};
+  const emptyEntry = () => emptyEntryForSection(sectionId);
+  const entries: Record<string, EntryModule<AnyEntryContent>> = {};
   for (const [key, raw] of Object.entries(legacy.entries ?? {})) {
     if (!raw || typeof raw !== "object") continue;
     const id = raw.id || key;
@@ -734,7 +786,7 @@ function sanitizeEntrySection(
   }
   const order = (legacy.order ?? []).filter((id, index, list) => entries[id] && list.indexOf(id) === index);
   for (const id of Object.keys(entries)) if (!order.includes(id)) order.push(id);
-  return { order, entries } as EntrySectionStore<WorkEntry> | EntrySectionStore<ProjectEntry>;
+  return { order, entries };
 }
 
 export function sanitizeSectionSubVersionsStore(
@@ -755,6 +807,7 @@ export function sanitizeSectionSubVersionsStore(
     entrySections: {
       work: sanitizeEntrySection("work", store.entrySections?.work),
       project: sanitizeEntrySection("project", store.entrySections?.project),
+      education: sanitizeEntrySection("education", store.entrySections?.education),
     },
   };
 }
@@ -838,12 +891,18 @@ export function composeFromSectionSubVersions(
     const version = entryModule.versions.find((item) => item.id === entryModule.activeVersionId) ?? entryModule.versions[0];
     return version ? [jsonClone(version.content)] : [];
   });
+  const educationEntries = store.entrySections.education.order.flatMap((id) => {
+    const entryModule = store.entrySections.education.entries[id];
+    if (!entryModule?.enabled) return [];
+    const version = entryModule.versions.find((item) => item.id === entryModule.activeVersionId) ?? entryModule.versions[0];
+    return version ? [jsonClone(version.content)] : [];
+  });
 
   return normalizeResumeContent({
     basic_info: pick("basic_info"),
     summary: pick("summary"),
     work: { entries: workEntries },
-    education: pick("education"),
+    education: { entries: educationEntries },
     project: { entries: projectEntries },
     skills: pick("skills"),
   });
@@ -895,7 +954,7 @@ export function addEntryModule(
 ): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const id = newId();
-  const version = createSubVersion("默认", sectionId === "work" ? emptyWorkEntry() : emptyProjectEntry());
+  const version = createSubVersion("默认", emptyEntryForSection(sectionId));
   const entry = { id, enabled: true, activeVersionId: version.id, versions: [version] };
   return {
     ...store,
@@ -931,7 +990,7 @@ export function updateActiveEntryVersionContent(
   store: SectionSubVersionsStore,
   sectionId: EntrySectionId,
   entryId: string,
-  content: WorkEntry | ProjectEntry
+  content: AnyEntryContent
 ): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
@@ -958,7 +1017,7 @@ export function setActiveEntryVersion(store: SectionSubVersionsStore, sectionId:
   } as SectionSubVersionsStore;
 }
 
-export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: WorkEntry | ProjectEntry; createdBy?: SectionCreatedBy }): SectionSubVersionsStore {
+export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: AnyEntryContent; createdBy?: SectionCreatedBy }): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
   if (!entry) return store;
