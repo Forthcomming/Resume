@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyResumeContent } from "@/lib/resume/content";
 import { addEntryVersion, composeFromSectionSubVersions, initSectionSubVersionsStore } from "@/lib/resume/versions";
-import { applyTailoringActions, createWorkspaceFingerprint, defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
+import { applyTailoringActions, createWorkspaceFingerprint, defaultTailoredResumeTitle, selectCompatibleActions } from "@/lib/resume/tailoring";
 import type { JdRecommendationAction } from "@/types/jd-tailoring";
 
 function fixture() {
@@ -14,6 +14,17 @@ function fixture() {
 }
 
 describe("resume tailoring v2", () => {
+  it("does not silently undo a version switch or accept two rewrites of one line", () => {
+    const { store, entryId, dataVersionId } = fixture();
+    const other = store.entrySections.work.entries[entryId].versions[0].id;
+    const base = { sectionId: "work" as const, entryId, reason: "", requirementIds: [] };
+    const change: JdRecommendationAction = { ...base, id: "switch", type: "switch_entry_version", fromVersionId: dataVersionId, toVersionId: other };
+    const rewrite: JdRecommendationAction = { ...base, id: "rewrite", type: "rewrite_entry_bullet", versionId: dataVersionId, bulletIndex: 0, original: "搭建用户行为漏斗", suggested: "new" };
+    expect(selectCompatibleActions([change, rewrite])).toEqual(["switch"]);
+    expect(selectCompatibleActions([rewrite, { ...rewrite, id: "second" }])).toEqual(["rewrite"]);
+    expect(() => applyTailoringActions(store, [change, rewrite], "copy")).toThrow("冲突");
+    expect(() => applyTailoringActions(store, [{ ...rewrite, sectionId: "education" }], "copy")).toThrow("教育");
+  });
   it("fingerprints modular workspaces", () => {
     const { content, store } = fixture();
     expect(createWorkspaceFingerprint("主简历", content, store)).toBe(createWorkspaceFingerprint("主简历", content, store));

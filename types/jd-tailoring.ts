@@ -21,8 +21,7 @@ export type JdRecommendationAction =
   | (ActionBase & { type: "set_entry_enabled"; sectionId: EntrySectionId; entryId: string; enabled: boolean })
   | (ActionBase & { type: "switch_entry_version"; sectionId: EntrySectionId; entryId: string; fromVersionId: string; toVersionId: string })
   | (ActionBase & { type: "rewrite_entry_bullet"; sectionId: EntrySectionId; entryId: string; versionId: string; bulletIndex: number; original: string; suggested: string })
-  | (ActionBase & { type: "switch_section_version"; sectionId: StandardSectionId; fromVersionId: string; toVersionId: string })
-  | (ActionBase & { type: "rewrite_education_bullet"; sectionId: "education"; versionId: string; entryIndex: number; bulletIndex: number; original: string; suggested: string });
+  | (ActionBase & { type: "switch_section_version"; sectionId: StandardSectionId; fromVersionId: string; toVersionId: string });
 
 export interface JdAdaptationPlan {
   sourceFingerprint: string;

@@ -33,10 +33,38 @@ export function defaultTailoredResumeTitle(companyName: string, jobTitle: string
 
 type EntryRewrite = Extract<JdRecommendationAction, { type: "rewrite_entry_bullet" }>;
 
+function conflicts(a: JdRecommendationAction, b: JdRecommendationAction) {
+  if (a.sectionId !== b.sectionId) return false;
+  if (a.type === "switch_section_version" || b.type === "switch_section_version") return true;
+  if (a.entryId !== b.entryId) return false;
+  if (a.type === "set_entry_enabled") return !a.enabled || b.type === "set_entry_enabled";
+  if (b.type === "set_entry_enabled") return !b.enabled;
+  if (a.type === "switch_entry_version") return b.type === "switch_entry_version" || a.toVersionId !== b.versionId;
+  if (b.type === "switch_entry_version") return b.toVersionId !== a.versionId;
+  return a.versionId !== b.versionId || a.bulletIndex === b.bulletIndex;
+}
+
+/** First choice wins. Put the user's latest click first when updating selection. */
+export function selectCompatibleActions(actions: JdRecommendationAction[]) {
+  const selected: JdRecommendationAction[] = [];
+  for (const action of actions) {
+    if (!selected.some(other => conflicts(action, other))) selected.push(action);
+  }
+  return selected.map(action => action.id);
+}
+
 export function applyTailoringActions(sourceStore: SectionSubVersionsStore, actions: JdRecommendationAction[], versionName: string): SectionSubVersionsStore {
   let result = sanitizeSectionSubVersionsStore(sourceStore);
   const finalEnabled = new Map<string, boolean>();
   for (const action of actions) if (action.type === "set_entry_enabled") finalEnabled.set(`${action.sectionId}:${action.entryId}`, action.enabled);
+  const effective = actions.filter(action => !("entryId" in action) || action.type === "set_entry_enabled" ||
+    finalEnabled.get(`${action.sectionId}:${action.entryId}`) !== false);
+  if (selectCompatibleActions(effective).length !== effective.length) throw new Error("所选调整有冲突，请重新选择写法");
+  for (const action of actions) {
+    if (action.sectionId === "education" && action.type !== "set_entry_enabled") {
+      throw new Error("教育经历不支持切换或创建写法");
+    }
+  }
 
   for (const action of actions) {
     if (action.type !== "set_entry_enabled") continue;
@@ -64,9 +92,8 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
     const first = group[0]; const entry = result.entrySections[first.sectionId].entries[first.entryId];
     const source = entry?.versions.find((version) => version.id === first.versionId);
     if (!entry || !source) throw new Error("推荐经历版本不存在");
-    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntry | ProjectEntry | import("@/lib/resume/content").EducationEntry;
-    // Education entries store their bullet-like lines in `notes`.
-    const lines = "bullets" in next ? next.bullets : next.notes;
+    const next = JSON.parse(JSON.stringify(source.content)) as WorkEntry | ProjectEntry;
+    const lines = next.bullets;
     for (const action of group) {
       if (lines[action.bulletIndex] !== action.original) throw new Error("原始 Bullet 已变化");
       lines[action.bulletIndex] = action.suggested.trim();

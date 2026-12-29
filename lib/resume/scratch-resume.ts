@@ -13,7 +13,7 @@ function hasBasicInfoContent(content: BasicInfoContent): boolean {
   return Object.values(content).some((value) => typeof value === "string" && value.trim().length > 0);
 }
 
-function newestNonEmpty<T>(versions: SectionSubVersion<T>[], hasContent: (content: T) => boolean) {
+export function newestNonEmpty<T>(versions: SectionSubVersion<T>[], hasContent: (content: T) => boolean) {
   return versions
     .map((version, index) => ({ version, index, time: Date.parse(version.createdAt) || 0 }))
     .filter(({ version }) => hasContent(version.content))

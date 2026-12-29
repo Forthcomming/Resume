@@ -22,14 +22,16 @@ import { requestJdAdaptationPlan } from "@/lib/ai/client-jd-plan";
 import type { ResumeContent } from "@/lib/resume/content";
 import {
   readLocalResumeContent,
+  readLocalResumeIndex,
   saveLocalResumeWorkspace,
 } from "@/lib/resume/local-storage";
-import { readProjectedLocalStore } from "@/lib/resume/shared-library-storage";
+import { readProjectedLocalStore, readResumeAssemblyConfig, readLocalSharedLibrary } from "@/lib/resume/shared-library-storage";
+import { isLocalNewer, jdSnapshot, resolveJdSource } from "@/lib/resume/jd-source";
 import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
-import { defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
+import { defaultTailoredResumeTitle, selectCompatibleActions } from "@/lib/resume/tailoring";
 import {
   DEFAULT_SECTION_LABELS,
-  initSectionSubVersionsStore,
+  parseSectionSubVersionsStore,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type {
@@ -43,7 +45,8 @@ interface TailorWorkspaceProps {
   sourceTitle: string;
   initialContent: ResumeContent | null;
   initialVersionStore: SectionSubVersionsStore | null;
-  cloudBacked: boolean;
+  serverUpdatedAt: string | null;
+  draft: boolean;
 }
 
 const MIN_JOB_DESCRIPTION_LENGTH = 80;
@@ -75,18 +78,18 @@ function getSuggestedBullet(
 
 export function TailorWorkspace({
   resumeId,
-  sourceTitle,
+  sourceTitle: initialTitle,
   initialContent,
   initialVersionStore,
-  cloudBacked,
+  serverUpdatedAt,
+  draft,
 }: TailorWorkspaceProps) {
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
-  const [store, setStore] = useState(
-    initialVersionStore ??
-      (initialContent ? initSectionSubVersionsStore(initialContent) : null)
-  );
-  const [hydrated, setHydrated] = useState(Boolean(initialContent));
+  const [store, setStore] = useState(initialVersionStore);
+  const [sourceTitle, setSourceTitle] = useState(initialTitle);
+  const [cloudBacked, setCloudBacked] = useState(Boolean(initialVersionStore));
+  const [hydrated, setHydrated] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -101,15 +104,28 @@ export function TailorWorkspace({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (initialContent) return;
-    const localContent = readLocalResumeContent(resumeId);
-    const localStore = readProjectedLocalStore(resumeId);
-    setContent(localContent);
-    setStore(
-      localStore ?? (localContent ? initSectionSubVersionsStore(localContent) : null)
-    );
-    setHydrated(true);
-  }, [initialContent, resumeId]);
+    if (draft) return;
+    try {
+      const local = readLocalResumeIndex().find(entry => entry.id === resumeId);
+      if (initialVersionStore && !isLocalNewer(local?.updatedAt, serverUpdatedAt)) return;
+      const localContent = readLocalResumeContent(resumeId);
+      const assembly = readResumeAssemblyConfig(resumeId);
+      const legacy = !assembly && readProjectedLocalStore(resumeId);
+      if (!localContent && !assembly && !legacy) return;
+      const snapshot = legacy ? jdSnapshot(legacy) : resolveJdSource(resumeId, {
+        content: localContent, assembly, library: readLocalSharedLibrary(),
+      });
+      setContent(snapshot.content);
+      setStore(snapshot.store);
+      setSourceTitle(local?.title ?? initialTitle);
+      setCloudBacked(false);
+    } catch {
+      setContent(null);
+      setStore(null);
+    } finally {
+      setHydrated(true);
+    }
+  }, [draft, initialTitle, initialVersionStore, resumeId, serverUpdatedAt]);
 
   const selectableActions = useMemo(() => plan?.actions ?? [], [plan]);
   const selectedCount = selected.actionIds.length;
@@ -140,12 +156,11 @@ export function TailorWorkspace({
       });
       setPlan(result);
       setSelected({
-        actionIds: result.actions
-          .filter(
-            (action) =>
-              action.type !== "set_entry_enabled" || action.enabled
-          )
-          .map((action) => action.id),
+        actionIds: selectCompatibleActions([
+          ...result.actions.filter(action => action.type === "switch_entry_version"),
+          ...result.actions.filter(action => action.type !== "switch_entry_version" &&
+            (action.type !== "set_entry_enabled" || action.enabled)),
+        ]),
       });
       setOutputTitle(defaultTailoredResumeTitle(company, job));
     } catch (reason) {
@@ -156,16 +171,21 @@ export function TailorWorkspace({
   };
 
   // Creation flow ("按 JD 定制" from the dashboard) stashes the pasted JD in
-  // sessionStorage; consume it once and auto-start the analysis.
+  // sessionStorage; retain the draft until the user creates the final resume.
   const autoStartRef = useRef<{ companyName: string; jobTitle: string; jobDescription: string } | null>(null);
   const [prefilled, setPrefilled] = useState(false);
   const [showInput, setShowInput] = useState(false);
   useEffect(() => {
+    if (!draft) return;
     try {
       const raw = sessionStorage.getItem(`jd-prefill:${resumeId}`);
       if (!raw) return;
-      sessionStorage.removeItem(`jd-prefill:${resumeId}`);
-      const prefill = JSON.parse(raw) as { companyName?: string; jobTitle?: string; jobDescription?: string };
+      const prefill = JSON.parse(raw) as { store: unknown; companyName?: string; jobTitle?: string; jobDescription?: string };
+      const parsed = parseSectionSubVersionsStore(prefill.store);
+      if (!parsed) return;
+      const snapshot = jdSnapshot(parsed);
+      setStore(snapshot.store);
+      setContent(snapshot.content);
       const company = prefill.companyName ?? "";
       const job = prefill.jobTitle ?? "";
       const jd = prefill.jobDescription ?? "";
@@ -177,9 +197,11 @@ export function TailorWorkspace({
         setPrefilled(true);
       }
     } catch {
-      /* malformed prefill — ignore */
+      setStore(null);
+    } finally {
+      setHydrated(true);
     }
-  }, [resumeId]);
+  }, [draft, resumeId]);
 
   useEffect(() => {
     if (!hydrated || !content || !store || loading || plan) return;
@@ -196,33 +218,8 @@ export function TailorWorkspace({
       if (current.actionIds.includes(action.id)) {
         return { actionIds: current.actionIds.filter((id) => id !== action.id) };
       }
-      let actionIds = current.actionIds;
-      if (action.type === "set_entry_enabled" && !action.enabled) {
-        const conflicts = new Set(
-          plan?.actions
-            .filter(
-              (item) =>
-                "entryId" in item &&
-                item.entryId === action.entryId &&
-                item.id !== action.id
-            )
-            .map((item) => item.id) ?? []
-        );
-        actionIds = actionIds.filter((id) => !conflicts.has(id));
-      } else if ("entryId" in action) {
-        const hideIds = new Set(
-          plan?.actions
-            .filter(
-              (item) =>
-                item.type === "set_entry_enabled" &&
-                !item.enabled &&
-                item.entryId === action.entryId
-            )
-            .map((item) => item.id) ?? []
-        );
-        actionIds = actionIds.filter((id) => !hideIds.has(id));
-      }
-      return { actionIds: [...actionIds, action.id] };
+      const retained = selectableActions.filter(item => current.actionIds.includes(item.id));
+      return { actionIds: selectCompatibleActions([action, ...retained]) };
     });
   };
 
@@ -301,7 +298,7 @@ export function TailorWorkspace({
           selected,
           outputTitle,
         });
-        newId = crypto.randomUUID();
+        newId = draft ? resumeId : crypto.randomUUID();
         saveLocalResumeWorkspace(
           newId,
           tailored.title,
@@ -309,9 +306,11 @@ export function TailorWorkspace({
           tailored.versionStore
         );
       }
-      router.push(
-        `/resume/${newId}?title=${encodeURIComponent(outputTitle.trim())}`
-      );
+      const href = `/resume/${newId}?title=${encodeURIComponent(outputTitle.trim())}`;
+      if (draft) {
+        sessionStorage.removeItem(`jd-prefill:${resumeId}`);
+        router.replace(href);
+      } else router.push(href);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "创建定制简历失败");
       setCreating(false);
@@ -331,9 +330,8 @@ export function TailorWorkspace({
       <div className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
         <CircleDashed size={30} className="text-ink-muted" />
         <h1 className="mt-4 text-xl font-semibold text-ink">未找到简历内容</h1>
-        <p className="mt-2 text-sm text-ink-muted">返回编辑器保存一次后再生成适配方案。</p>
-        <Link href={`/resume/${resumeId}`} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm text-white">
-          返回编辑器
+        <Link href={draft ? "/dashboard" : `/resume/${resumeId}`} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm text-white">
+          {draft ? "返回我的简历" : "返回编辑器"}
         </Link>
       </div>
     );
@@ -344,8 +342,8 @@ export function TailorWorkspace({
       <header className="sticky top-0 z-20 border-b border-white/60 bg-[#edf3f9]/85 backdrop-blur-xl">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center px-5">
           <Link
-            href={`/resume/${resumeId}?title=${encodeURIComponent(sourceTitle)}`}
-            aria-label="返回简历编辑器"
+            href={draft ? "/dashboard" : `/resume/${resumeId}?title=${encodeURIComponent(sourceTitle)}`}
+            aria-label={draft ? "返回我的简历" : "返回简历编辑器"}
             className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition hover:bg-white/60 hover:text-ink"
           >
             <ArrowLeft size={16} />
@@ -455,7 +453,7 @@ export function TailorWorkspace({
                   const entry = "entryId" in action ? store.entrySections[action.sectionId].entries[action.entryId] : null;
                   const activeContent = (entry?.versions.find((v) => v.id === entry.activeVersionId) ?? entry?.versions[0])?.content;
                   const label = activeContent ? ("company" in activeContent ? activeContent.company : "school" in activeContent ? activeContent.school : activeContent.name) : "";
-                  const isRewrite = action.type === "rewrite_entry_bullet" || action.type === "rewrite_education_bullet";
+                  const isRewrite = action.type === "rewrite_entry_bullet";
                   const title = action.type === "set_entry_enabled"
                     ? `${action.enabled ? "启用" : "隐藏"}经历「${label || "未命名经历"}」`
                     : action.type === "switch_entry_version"

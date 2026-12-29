@@ -1,9 +1,10 @@
 import type { Resume } from "@/types/resume";
 import type { ResumeContent } from "@/lib/resume/content";
 import { LOCAL_GUEST_USER_ID } from "@/lib/auth/constants";
-import { persistLocalStoreToLibraryAndAssembly } from "@/lib/resume/shared-library-storage";
+import { persistLocalStoreToLibraryAndAssembly, SHARED_LIBRARY_LOCAL_KEY } from "@/lib/resume/shared-library-storage";
 import {
   removeSectionSubVersionsStore,
+  sectionSubVersionsKey,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 
@@ -116,9 +117,21 @@ export function saveLocalResumeWorkspace(
   content: ResumeContent,
   versionStore: SectionSubVersionsStore
 ): void {
-  saveLocalResumeContent(id, content);
-  persistLocalStoreToLibraryAndAssembly(id, versionStore);
-  upsertLocalResume({ id, title: title.trim() });
+  const keys = [resumeContentKey(id), sectionSubVersionsKey(id), SHARED_LIBRARY_LOCAL_KEY, RESUME_INDEX_KEY];
+  const before = keys.map(key => localStorage.getItem(key));
+  try {
+    saveLocalResumeContent(id, content);
+    persistLocalStoreToLibraryAndAssembly(id, versionStore);
+    upsertLocalResume({ id, title: title.trim() });
+  } catch (error) {
+    // Free new keys before restoring larger previous values after quota failures.
+    keys.forEach((key, i) => { if (before[i] === null) localStorage.removeItem(key); });
+    keys.forEach((key, i) => {
+      const previous = before[i];
+      if (previous !== null && localStorage.getItem(key) !== previous) localStorage.setItem(key, previous);
+    });
+    throw error;
+  }
 }
 
 export function removeLocalResume(id: string): void {

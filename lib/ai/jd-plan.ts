@@ -12,6 +12,7 @@ const SYSTEM_PROMPT = `你是中文简历岗位适配规划器。根据 JD 和�
 - 提取 3～5 项岗位要求，每项包含 JD 原文。
 - 工作/项目/教育必须用 entryId、entryVersionId、bulletIndex 引用真实内容（教育的 notes 视同 bullets）；普通板块用 versionId。
 - 可建议 set_entry_enabled、switch_entry_version、rewrite_entry_bullet、switch_section_version。
+- 教育仅用作证据或建议显示、隐藏，不切换写法、不改写。每段经历的改写必须基于同一种写法，若建议切换则使用目标写法。
 - 可以建议隐藏弱相关经历，也可启用相关的隐藏经历；优先复用已有版本。
 - 不得编造事实或数字；coverage=missing 时不得改写。
 - 只输出 JSON。
@@ -78,6 +79,7 @@ export function sanitizeJdAdaptationPlan(raw: unknown, context: { title: string;
     if (ENTRY_IDS.includes(sectionId as EntrySectionId)) {
       const id = sectionId as EntrySectionId; const entryId = text(value.entryId); const entry = context.versionStore.entrySections[id].entries[entryId]; if (!entry) continue;
       if (type === "set_entry_enabled" && typeof value.enabled === "boolean" && value.enabled !== entry.enabled) actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, enabled: value.enabled, reason, requirementIds });
+      if (id === "education") continue;
       if (type === "switch_entry_version") { const fromVersionId = text(value.fromVersionId); const toVersionId = text(value.toVersionId); const key = `${id}:${entryId}`; if (!switchedEntries.has(key) && entry.versions.some((v) => v.id === fromVersionId) && entry.versions.some((v) => v.id === toVersionId)) { switchedEntries.add(key); actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, fromVersionId, toVersionId, reason, requirementIds }); } }
       if (type === "rewrite_entry_bullet" && !requirementIds.some((rid) => byRequirement.get(rid)?.coverage === "missing")) { const versionId = text(value.versionId); const version = entry.versions.find((v) => v.id === versionId); const bulletIndex = index(value.bulletIndex); const original = bulletIndex === undefined ? "" : bulletLinesOf(version?.content)[bulletIndex] ?? ""; const suggested = text(value.suggested); if (version && bulletIndex !== undefined && original && suggested && suggested !== original) actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, versionId, bulletIndex, original, suggested, reason, requirementIds }); }
       continue;

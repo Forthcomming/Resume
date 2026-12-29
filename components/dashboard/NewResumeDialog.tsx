@@ -24,6 +24,10 @@ import { readLocalSharedLibrary, saveResumeAssemblyConfig, writeLocalSharedLibra
 import { readExperienceLibrary } from "@/app/experiences/actions";
 import { listExperiences } from "@/lib/resume/experience-library";
 import { buildScratchResumeWorkspace } from "@/lib/resume/scratch-resume";
+import { buildJdSource } from "@/lib/resume/jd-source";
+import { defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
+import { isCloudSyncEnabled } from "@/lib/storage/mode";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatDateRange } from "@/lib/resume/date-display";
 import { initSectionSubVersionsStore } from "@/lib/resume/versions";
 
@@ -81,6 +85,8 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
   const [jdCompany, setJdCompany] = useState("");
   const [jdJob, setJdJob] = useState("");
   const [jdText, setJdText] = useState("");
+  const [libraryState, setLibraryState] = useState<"loading" | "ready" | "error">("loading");
+  const [reload, setReload] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -114,13 +120,29 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
       setJdCompany("");
       setJdJob("");
       setJdText("");
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      let cancelled = false;
+      setLibraryState("loading");
       const local = readLocalSharedLibrary();
       setLibrary(local);
       void readExperienceLibrary()
-        .then((cloud) => cloud && setLibrary(mergeSharedLibraryPreferIncoming(cloud, local)))
-        .catch(() => undefined);
+        .then((cloud) => {
+          if (cancelled) return;
+          if (!cloud && isCloudSyncEnabled() && isSupabaseConfigured) {
+            setLibraryState("error");
+            return;
+          }
+          if (cloud) setLibrary(mergeSharedLibraryPreferIncoming(cloud, readLocalSharedLibrary()));
+          setLibraryState("ready");
+        })
+        .catch(() => { if (!cancelled) setLibraryState("error"); });
+      return () => { cancelled = true; };
     }
-  }, [open]);
+  }, [open, reload]);
 
   if (!open) return null;
 
@@ -185,27 +207,23 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
   const startTailorCreate = () => {
     const job = jdJob.trim();
     const jd = jdText.trim();
-    if (!job || !jd) return;
+    if (!job || jd.length < 80 || !library || libraryState !== "ready") return;
     const company = jdCompany.trim();
-    const name = company ? `${company}·${job}` : `${job}·定制版`;
+    const name = defaultTailoredResumeTitle(company, job);
 
     const id = crypto.randomUUID();
     try {
-      // JD creation carries every library experience by default; the plan then
-      // subtracts weakly-related ones, and the user reviews before applying.
-      const picks = experiences.map(({ section, id: entryId }) => ({ section, id: entryId }));
-      const workspace = library ? buildScratchResumeWorkspace(library, picks) : null;
-      if (workspace && (picks.length || workspace.copiedSections.length)) writeLocalSharedLibrary(workspace.library);
-      saveResumeAssemblyConfig(id, workspace?.assembly ?? emptyResumeAssemblyConfig());
-      saveLocalResumeContent(id, workspace?.content ?? emptyResumeContent());
-      upsertLocalResume({ id, title: name });
-      sessionStorage.setItem(`jd-prefill:${id}`, JSON.stringify({ companyName: company, jobTitle: job, jobDescription: jd }));
+      const { store } = buildJdSource(library);
+      sessionStorage.setItem(`jd-prefill:${id}`, JSON.stringify({
+        companyName: company, jobTitle: job, jobDescription: jd, store,
+      }));
     } catch {
-      /* ignore quota errors */
+      setErrorMsg("无法暂存定制素材，请检查浏览器存储空间后重试");
+      return;
     }
 
     onClose();
-    router.push(`/resume/${id}/tailor?title=${encodeURIComponent(name)}`);
+    router.push(`/resume/${id}/tailor?draft=1&title=${encodeURIComponent(name)}`);
   };
 
   const startScratch = () => {
@@ -469,18 +487,21 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                   value={jdText}
                   onChange={(e) => setJdText(e.target.value)}
                   rows={7}
-                  placeholder="粘贴完整的岗位描述…"
+                  placeholder="粘贴完整的岗位描述（至少 80 字）"
                   className="glass-control mt-1.5 w-full resize-none rounded-[10px] px-3.5 py-3 text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
                 />
               </label>
 
+              {libraryState === "error" ? (
+                <button type="button" onClick={() => setReload(n => n + 1)} className="text-sm text-red-700">经历库加载失败，点击重试</button>
+              ) : errorMsg ? <p role="alert" className="text-sm text-red-700">{errorMsg}</p> : null}
               <button
                 type="button"
                 onClick={startTailorCreate}
-                disabled={!jdJob.trim() || !jdText.trim()}
+                disabled={libraryState !== "ready" || !jdJob.trim() || jdText.trim().length < 80}
                 className="h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
               >
-                开始定制
+                {libraryState === "loading" ? "正在读取经历…" : "开始定制"}
               </button>
             </div>
           </>

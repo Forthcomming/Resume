@@ -3,29 +3,24 @@ import { EnsureAnonymousSession } from "@/components/auth/EnsureAnonymousSession
 import { TailorWorkspace } from "@/components/resume/tailor/TailorWorkspace";
 import { getResumeWorkspace } from "@/services/resume-content";
 import { getResume } from "@/services/resumes";
-import { projectStoreFromLibraryAndAssembly } from "@/lib/resume/shared-library";
+import { resolveJdSource } from "@/lib/resume/jd-source";
 
 export default async function ResumeTailorPage({
   params,
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { title?: string };
+  searchParams: { title?: string; draft?: string };
 }) {
-  const [resume, workspace] = await Promise.all([
+  const draft = searchParams.draft === "1";
+  const [resume, workspace] = draft ? [null, null] : await Promise.all([
     getResume(params.id),
     getResumeWorkspace(params.id),
   ]);
   const fallbackTitle = searchParams.title?.trim();
   if (!resume && !fallbackTitle) notFound();
 
-  const initialVersionStore =
-    workspace?.assembly != null
-      ? projectStoreFromLibraryAndAssembly(
-          workspace.library,
-          workspace.assembly
-        )
-      : null;
+  const source = workspace?.content ? resolveJdSource(params.id, workspace) : null;
 
   return (
     <>
@@ -33,9 +28,10 @@ export default async function ResumeTailorPage({
       <TailorWorkspace
         resumeId={params.id}
         sourceTitle={resume?.title ?? fallbackTitle ?? "未命名简历"}
-        initialContent={workspace?.content ?? null}
-        initialVersionStore={initialVersionStore}
-        cloudBacked={Boolean(workspace?.content && initialVersionStore)}
+        initialContent={source?.content ?? null}
+        initialVersionStore={source?.store ?? null}
+        serverUpdatedAt={workspace?.updatedAt ?? null}
+        draft={draft}
       />
     </>
   );

@@ -38,12 +38,12 @@ import {
 import {
   composeFromSectionSubVersions,
   initSectionSubVersionsStore,
-  SECTION_IDS,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { SaveState } from "../EditorTopBar";
 import { isCloudSyncEnabled } from "@/lib/storage/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isEmptyProjectedStore, isLocalNewer } from "@/lib/resume/jd-source";
 
 interface UseResumePersistenceOptions {
   id: string;
@@ -62,15 +62,6 @@ interface UseResumePersistenceResult {
   updateResumeTitle: (nextTitle: string) => Promise<void>;
 }
 
-function isLocalNewer(
-  localUpdatedAt: string | null | undefined,
-  serverUpdatedAt: string | null | undefined
-): boolean {
-  if (!localUpdatedAt) return false;
-  if (!serverUpdatedAt) return true;
-  return new Date(localUpdatedAt).getTime() > new Date(serverUpdatedAt).getTime();
-}
-
 function persistLocalDraft(resumeId: string, content: ResumeContent): boolean {
   try {
     saveLocalResumeContent(resumeId, content);
@@ -79,16 +70,6 @@ function persistLocalDraft(resumeId: string, content: ResumeContent): boolean {
   } catch {
     return false;
   }
-}
-
-/** Projected blank store: no versions selected/attached. */
-function isEmptyProjectedStore(store: SectionSubVersionsStore): boolean {
-  for (const id of SECTION_IDS) {
-    if (store.sections[id].versions.length > 0) return false;
-  }
-  if (store.entrySections.work.order.length > 0) return false;
-  if (store.entrySections.project.order.length > 0) return false;
-  return true;
 }
 
 /** True when content has user-facing data beyond a blank template (e.g. parse import). */

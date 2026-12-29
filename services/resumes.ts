@@ -6,7 +6,8 @@ import { canPersistToCloud, isCloudSyncEnabled } from "@/lib/storage/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   emptyResumeAssemblyConfig,
-  mergeSharedLibraryPreferIncoming,
+  mergeSharedLibraries,
+  parseSharedSectionLibrary,
   parseResumeAssemblyConfig,
   splitStoreToLibraryAndAssembly,
 } from "@/lib/resume/shared-library";
@@ -20,10 +21,6 @@ import {
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { Resume } from "@/types/resume";
-import {
-  getSectionLibrary,
-  upsertSectionLibrary,
-} from "@/services/section-library";
 
 function byUpdatedDesc(a: Resume, b: Resume): number {
   return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
@@ -157,35 +154,23 @@ export async function createResumeWorkspace(
   const sanitized = sanitizeSectionSubVersionsStore(versionStore);
   const { library, assembly } = splitStoreToLibraryAndAssembly(sanitized);
 
-  const cloudLibrary = await getSectionLibrary();
-  const merged = mergeSharedLibraryPreferIncoming(
-    cloudLibrary ?? library,
-    library
-  );
-  // Best-effort: resume create still proceeds if section_libraries table
-  // is not migrated yet.
-  if (!(await upsertSectionLibrary(merged))) {
-    console.error("[resumes] library upsert failed during workspace create");
-  }
-
-  const { data, error } = await supabase
-    .from("resumes")
-    .insert({
-      user_id: userId,
-      title: title.trim(),
-      section_order: assembly.sectionOrder,
-      tags: [],
-      content,
-      version_store: assembly,
-    })
-    .select("id")
-    .single();
+  const { data: current, error: readError } = await supabase
+    .from("section_libraries").select("library").eq("user_id", userId).maybeSingle();
+  if (readError) return null;
+  const merged = mergeSharedLibraries(parseSharedSectionLibrary(current?.library), library);
+  const { data, error } = await supabase.rpc("create_tailored_resume", {
+    p_title: title.trim(),
+    p_content: content,
+    p_assembly: assembly,
+    p_previous: current?.library ?? null,
+    p_library: merged,
+  });
 
   if (error || !data) {
     console.error("[resumes] tailored copy create failed", error?.message);
     return null;
   }
-  return data.id as string;
+  return data as string;
 }
 
 /** Update resume title (RLS). */

@@ -16,10 +16,8 @@ import { getResumeWorkspace } from "@/services/resume-content";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isCloudSyncEnabled } from "@/lib/storage/mode";
 import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
-import {
-  projectStoreFromLibraryAndAssembly,
-  splitStoreToLibraryAndAssembly,
-} from "@/lib/resume/shared-library";
+import { splitStoreToLibraryAndAssembly } from "@/lib/resume/shared-library";
+import { resolveJdSource } from "@/lib/resume/jd-source";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersionsStore } from "@/lib/resume/versions";
 import type {
@@ -101,14 +99,7 @@ export async function createTailoredResumeAction(input: {
     getResume(input.sourceResumeId),
     getResumeWorkspace(input.sourceResumeId),
   ]);
-  const sourceStore =
-    workspace?.assembly != null
-      ? projectStoreFromLibraryAndAssembly(
-          workspace.library,
-          workspace.assembly
-        )
-      : null;
-  if (!resume || !workspace?.content || !sourceStore) {
+  if (!resume || !workspace?.content) {
     return {
       ok: false,
       configured: true,
@@ -117,10 +108,11 @@ export async function createTailoredResumeAction(input: {
   }
 
   try {
+    const source = resolveJdSource(input.sourceResumeId, workspace);
     const tailored = buildTailoredWorkspace({
       sourceTitle: resume.title,
-      sourceContent: workspace.content,
-      sourceStore,
+      sourceContent: source.content,
+      sourceStore: source.store,
       expectedFingerprint: input.plan.sourceFingerprint,
       plan: input.plan,
       selected: input.selected,
