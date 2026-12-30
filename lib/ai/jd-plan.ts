@@ -1,23 +1,32 @@
-import { AIError, requestDeepseekJson } from "@/lib/ai/deepseek-client";
+﻿import { AIError, requestDeepseekJson } from "@/lib/ai/deepseek-client";
 import type { ResumeContent } from "@/lib/resume/content";
 import { createWorkspaceFingerprint } from "@/lib/resume/tailoring";
 import type { EntrySectionId, SectionSubVersionsStore, StandardSectionId } from "@/lib/resume/versions";
-import type { JdAdaptationPlan, JdCoverage, JdImportance, JdRecommendationAction, JdRequirement, ResumeEvidence } from "@/types/jd-tailoring";
+import type { JdAdaptationPlan, JdCoverage, JdImportance, JdRecommendationAction, JdRequirement, JdRewriteTarget, ResumeEvidence } from "@/types/jd-tailoring";
 
 const STANDARD_IDS: StandardSectionId[] = ["basic_info", "summary", "skills"];
 const ENTRY_IDS: EntrySectionId[] = ["work", "project", "education"];
 
-const SYSTEM_PROMPT = `你是中文简历岗位适配规划器。根据 JD 和简历素材输出可解释、可执行的 JSON。
-规则：
-- 提取 3～5 项岗位要求，每项包含 JD 原文。
-- 工作/项目/教育必须用 entryId、entryVersionId、bulletIndex 引用真实内容（教育的 notes 视同 bullets）；普通板块用 versionId。
-- 可建议 set_entry_enabled、switch_entry_version、rewrite_entry_bullet、switch_section_version。
-- 保留教育原状，不切换写法、不改写。每段经历的改写必须基于同一种写法，若切换则使用目标写法。
-- 直接组装可投递的简历：优先选择最相关的现有写法，启用有证据的隐藏经历，隐藏明显无关或重复的经历。不要隐藏全部经历，不调整未选用经历的内容。
-- 改写仅用来突出已有事实，reason 具体说明与哪条岗位要求有关。不要重复描述动作本身。
-- 不得编造事实或数字；coverage=missing 时不得改写。
+// Pass 1 is a pure decision-maker: it never writes resume copy. Keeping evidence
+// quotes and rewrite text out of this call is deliberate — every token here goes
+// to selection judgment, and rewriting gets its own dedicated pass-2 calls.
+const SYSTEM_PROMPT = `你是资深中文招聘经理，为求职者做岗位适配决策。你只输出决策，不写简历文案。
+输入是一个岗位描述（JD）和求职者的素材库（每段经历可能有多种写法）。
+你的任务：
+1. 从 JD 提炼 3～5 项核心要求（title 概括能力点，jdQuote 摘 JD 原文关键句）。
+2. 对每段经历做取舍决策：
+   - 与岗位明显无关或重复的经历 → set_entry_enabled: false
+   - 被隐藏但与岗位相关的经历 → set_entry_enabled: true
+   - 一段经历有多种写法时，选出最贴合岗位的一种 → switch_entry_version
+   - 不要隐藏全部经历；教育经历只决定显示或隐藏，永不切换写法。
+3. 判断哪些经历值得针对性改写 → rewriteTargets。只列出真正需要改写的经历，给出具体改写目标 goal（例如「突出数据分析与增长实验，弱化运营执行细节」）。不需要改写的经历不要列出。
+4. 判断个人优势（summary）是否需要按岗位重写 → summaryTarget。校招简历的个人优势几乎总是值得按岗位定制，除非原文已经高度贴合。
+决策原则：
+- 站在招聘经理视角：这份简历投递这个岗位，哪些经历能打动你，哪些是噪音。
+- reason 用一句话说明决策依据，面向求职者，具体不空泛。
+- 不得编造事实；coverage=missing 的要求不得催生改写目标。
 - 只输出 JSON。
-结构：{"requirements":[{"id":"r1","title":"","jdQuote":"","importance":"core|bonus","coverage":"covered|weak|missing"}],"evidence":[{"source":"entry|section","requirementId":"r1","sectionId":"work","entryId":"","entryVersionId":"","versionId":"","bulletIndex":0,"entryIndex":0,"text":"","reason":""}],"actions":[{"type":"set_entry_enabled|switch_entry_version|rewrite_entry_bullet|switch_section_version","sectionId":"work","entryId":"","enabled":true,"fromVersionId":"","toVersionId":"","versionId":"","entryIndex":0,"bulletIndex":0,"original":"","suggested":"","reason":"","requirementIds":["r1"]}]}`;
+结构：{"requirements":[{"id":"r1","title":"","jdQuote":"","importance":"core|bonus","coverage":"covered|weak|missing"}],"decisions":[{"type":"set_entry_enabled|switch_entry_version|switch_section_version","sectionId":"work","entryId":"","enabled":true,"fromVersionId":"","toVersionId":"","reason":"","requirementIds":["r1"]}],"rewriteTargets":[{"sectionId":"work","entryId":"","versionId":"","goal":"","reason":"","requirementIds":["r1"]}],"summaryTarget":{"goal":"","reason":""}或null}`;
 
 type Row = Record<string, unknown>;
 const row = (value: unknown): Row => value && typeof value === "object" ? value as Row : {};
@@ -51,7 +60,10 @@ export function sanitizeJdAdaptationPlan(raw: unknown, context: { title: string;
   const byRequirement = new Map(requirements.map((item) => [item.id, item]));
   const reqId = (value: unknown) => { const resolved = aliases.get(text(value)) ?? text(value); return byRequirement.has(resolved) ? resolved : null; };
   const reqIds = (value: unknown) => (Array.isArray(value) ? value : []).map(reqId).filter((id): id is string => Boolean(id));
+  const missingReq = (ids: string[]) => ids.some((rid) => byRequirement.get(rid)?.coverage === "missing");
 
+  // Evidence is a legacy field from the report-era plan; still accepted when present
+  // (tests, older clients) but no longer requested from the model.
   const evidence: ResumeEvidence[] = [];
   for (const item of (Array.isArray(root.evidence) ? root.evidence : []).slice(0, 20)) {
     const value = row(item); const requirementId = reqId(value.requirementId); const sectionId = text(value.sectionId);
@@ -73,23 +85,61 @@ export function sanitizeJdAdaptationPlan(raw: unknown, context: { title: string;
     evidence.push({ id: `evidence-${evidence.length + 1}`, source: "section", requirementId, sectionId: id, versionId, versionName: version.name, entryIndex, bulletIndex, text: actual, reason: text(value.reason) || "该内容与岗位要求相关。", isActive: context.versionStore.sections[id].activeVersionId === versionId });
   }
 
+  // Pass-1 decisions come from `decisions`; `actions` is accepted as a legacy alias.
+  const rawDecisions = Array.isArray(root.decisions) ? root.decisions : Array.isArray(root.actions) ? root.actions : [];
   const actions: JdRecommendationAction[] = [];
   const switchedEntries = new Set<string>(); const switchedSections = new Set<string>();
-  for (const item of (Array.isArray(root.actions) ? root.actions : []).slice(0, 20)) {
+  const hiddenEntries = new Set<string>();
+  for (const item of rawDecisions.slice(0, 20)) {
     const value = row(item); const type = text(value.type); const sectionId = text(value.sectionId); const requirementIds = reqIds(value.requirementIds); const reason = text(value.reason) || "该调整能提升岗位匹配度。";
     if (ENTRY_IDS.includes(sectionId as EntrySectionId)) {
       const id = sectionId as EntrySectionId; const entryId = text(value.entryId); const entry = context.versionStore.entrySections[id].entries[entryId]; if (!entry) continue;
-      if (type === "set_entry_enabled" && typeof value.enabled === "boolean" && value.enabled !== entry.enabled) actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, enabled: value.enabled, reason, requirementIds });
+      if (type === "set_entry_enabled" && typeof value.enabled === "boolean" && value.enabled !== entry.enabled) {
+        if (!value.enabled) hiddenEntries.add(`${id}:${entryId}`);
+        actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, enabled: value.enabled, reason, requirementIds });
+      }
       if (id === "education") continue;
       if (type === "switch_entry_version") { const fromVersionId = text(value.fromVersionId); const toVersionId = text(value.toVersionId); const key = `${id}:${entryId}`; if (!switchedEntries.has(key) && entry.versions.some((v) => v.id === fromVersionId) && entry.versions.some((v) => v.id === toVersionId)) { switchedEntries.add(key); actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, fromVersionId, toVersionId, reason, requirementIds }); } }
-      if (type === "rewrite_entry_bullet" && !requirementIds.some((rid) => byRequirement.get(rid)?.coverage === "missing")) { const versionId = text(value.versionId); const version = entry.versions.find((v) => v.id === versionId); const bulletIndex = index(value.bulletIndex); const original = bulletIndex === undefined ? "" : bulletLinesOf(version?.content)[bulletIndex] ?? ""; const suggested = text(value.suggested); if (version && bulletIndex !== undefined && original && suggested && suggested !== original) actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, entryId, versionId, bulletIndex, original, suggested, reason, requirementIds }); }
       continue;
     }
     if (!STANDARD_IDS.includes(sectionId as StandardSectionId)) continue;
     const id = sectionId as StandardSectionId;
     if (type === "switch_section_version") { const fromVersionId = text(value.fromVersionId); const toVersionId = text(value.toVersionId); const bucket = context.versionStore.sections[id]; if (!switchedSections.has(id) && bucket.versions.some((v) => v.id === fromVersionId) && bucket.versions.some((v) => v.id === toVersionId)) { switchedSections.add(id); actions.push({ id: `action-${actions.length + 1}`, type, sectionId: id, fromVersionId, toVersionId, reason, requirementIds }); } }
   }
-  return { sourceFingerprint: createWorkspaceFingerprint(context.title, context.content, context.versionStore), companyName: context.companyName.trim(), jobTitle: context.jobTitle.trim(), requirements, evidence, actions };
+
+  // Rewrite targets reference whichever phrasing should be the creative base. When the
+  // same entry is being switched, retarget to the switch destination so pass 2 writes
+  // on top of the version the user will actually see.
+  const switchTo = new Map<string, string>();
+  for (const action of actions) if (action.type === "switch_entry_version") switchTo.set(`${action.sectionId}:${action.entryId}`, action.toVersionId);
+  const rewriteTargets: JdRewriteTarget[] = [];
+  const seenTargets = new Set<string>();
+  for (const item of (Array.isArray(root.rewriteTargets) ? root.rewriteTargets : []).slice(0, 10)) {
+    const value = row(item); const sectionId = text(value.sectionId) as EntrySectionId;
+    if (sectionId === "education" || !ENTRY_IDS.includes(sectionId)) continue;
+    const entryId = text(value.entryId); const key = `${sectionId}:${entryId}`;
+    const entry = context.versionStore.entrySections[sectionId].entries[entryId];
+    if (!entry || hiddenEntries.has(key) || seenTargets.has(key)) continue;
+    const requirementIds = reqIds(value.requirementIds);
+    if (missingReq(requirementIds)) continue;
+    const preferred = switchTo.get(key) ?? text(value.versionId);
+    const versionId = entry.versions.some((v) => v.id === preferred) ? preferred : entry.activeVersionId;
+    const goal = text(value.goal);
+    if (!goal) continue;
+    seenTargets.add(key);
+    rewriteTargets.push({ sectionId, entryId, versionId, goal, reason: text(value.reason) || goal, requirementIds });
+  }
+
+  // A summary rewrite is pointless when the summary is being switched away from.
+  const summarySwitch = actions.find((a) => a.type === "switch_section_version" && a.sectionId === "summary");
+  const rawSummary = row(root.summaryTarget);
+  const summaryGoal = text(rawSummary.goal);
+  const summaryText = context.versionStore.sections.summary.versions.find((v) => v.id === context.versionStore.sections.summary.activeVersionId)?.content.text ?? "";
+  const summaryTarget = !summarySwitch && summaryGoal && summaryText.trim()
+    ? { goal: summaryGoal, reason: text(rawSummary.reason) || summaryGoal }
+    : null;
+
+  return { sourceFingerprint: createWorkspaceFingerprint(context.title, context.content, context.versionStore), companyName: context.companyName.trim(), jobTitle: context.jobTitle.trim(), requirements, evidence, actions, rewriteTargets, summaryTarget };
 }
 
 function compactStore(store: SectionSubVersionsStore): unknown {
@@ -100,6 +150,12 @@ function compactStore(store: SectionSubVersionsStore): unknown {
 }
 
 export async function generateJdAdaptationPlan(params: { title: string; content: ResumeContent; versionStore: SectionSubVersionsStore; companyName: string; jobTitle: string; jobDescription: string }): Promise<JdAdaptationPlan> {
-  const raw = await requestDeepseekJson<unknown>({ systemPrompt: SYSTEM_PROMPT, userPrompt: `公司：${params.companyName.trim() || "未填写"}\n岗位：${params.jobTitle.trim()}\n\nJD：\n${params.jobDescription.trim().slice(0, 12000)}\n\n简历素材：\n${JSON.stringify(compactStore(params.versionStore), null, 2)}`, temperature: 0.2, errors: { timeout: "岗位分析超时，请稍后重试", connection: "无法连接 DeepSeek 服务", empty: "DeepSeek 未返回有效方案", invalidJson: "岗位适配结果不是合法 JSON" } });
+  const raw = await requestDeepseekJson<unknown>({
+    systemPrompt: SYSTEM_PROMPT,
+    userPrompt: `公司：${params.companyName.trim() || "未填写"}\n岗位：${params.jobTitle.trim()}\n\nJD：\n${params.jobDescription.trim().slice(0, 12000)}\n\n简历素材：\n${JSON.stringify(compactStore(params.versionStore))}`,
+    temperature: 0.2,
+    model: process.env.DEEPSEEK_JD_MODEL || "deepseek-v4-pro",
+    errors: { timeout: "岗位分析超时，请稍后重试", connection: "无法连接 DeepSeek 服务", empty: "DeepSeek 未返回有效方案", invalidJson: "岗位适配结果不是合法 JSON" },
+  });
   return sanitizeJdAdaptationPlan(raw, params);
 }

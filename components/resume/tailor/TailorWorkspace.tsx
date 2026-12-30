@@ -7,14 +7,15 @@ import { Loader2, Sparkles } from "lucide-react";
 import { createTailoredResumeAction } from "@/app/resume/[id]/actions";
 import { requestAIEdit } from "@/lib/ai/client-edit";
 import { requestJdAdaptationPlan } from "@/lib/ai/client-jd-plan";
-import { changeDecision, finalDraft, isolateDraft, startDraft, targetKey, type Draft, type Rewrite } from "@/lib/resume/jd-draft";
+import { requestJdRewrite } from "@/lib/ai/client-jd-rewrite";
+import { changeDecision, finalDraft, isolateDraft, mergeRewriteActions, startDraft, targetKey, type Draft, type Rewrite } from "@/lib/resume/jd-draft";
 import { isLocalNewer, jdSnapshot, resolveJdSource } from "@/lib/resume/jd-source";
 import { readLocalResumeContent, readLocalResumeIndex, saveLocalResumeWorkspace } from "@/lib/resume/local-storage";
 import { splitStoreToLibraryAndAssembly, type SharedSectionLibrary } from "@/lib/resume/shared-library";
 import { readLocalSharedLibrary, readProjectedLocalStore, readResumeAssemblyConfig } from "@/lib/resume/shared-library-storage";
 import { createWorkspaceFingerprint, defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
 import { composeFromSectionSubVersions as compose, parseSectionSubVersionsStore, type SectionSubVersionsStore as Store } from "@/lib/resume/versions";
-import type { JdAdaptationPlan } from "@/types/jd-tailoring";
+import type { JdAdaptationPlan, JdRecommendationAction, JdRewriteTarget } from "@/types/jd-tailoring";
 import { EditorSurface } from "../editor/ResumeEditor";
 import { JobDialog, type Job } from "./JobDialog";
 import { TailorRecords, previewTarget } from "./TailorRecords";
@@ -96,8 +97,118 @@ function DraftEditor({ source, job: initialJob, id, library, fromLibrary, storag
   const [before, setBefore] = useState(false);
   const [expanded, setExpanded] = useState("");
   const started = useRef(false);
+  const [pending, setPending] = useState<Record<string, "pending" | "failed">>({});
+  const streamContext = useRef<{ plan: JdAdaptationPlan; job: Job } | null>(null);
   const store = draft?.store ?? source.store;
+  const streaming = Object.values(pending).some(state => state === "pending");
   const busy = loading || saving || !!retrying;
+
+  function mergeActions(actions: JdRecommendationAction[], versionName: string) {
+    if (!actions.length) return;
+    setBefore(false);
+    setDraft(current => {
+      if (!current) return current;
+      try {
+        return mergeRewriteActions(current, actions, versionName);
+      } catch (reason) {
+        console.error("[jd-stream] merge failed", reason);
+        return current;
+      }
+    });
+  }
+
+  /** Fire one pass-2 creative call and stream its result into the draft. */
+  async function streamEntry(target: JdRewriteTarget, base: { jobTitle: string; companyName: string; jobDescription: string; requirementTitles: string[] }, versionName: string) {
+    const key = `${target.sectionId}:${target.entryId}`;
+    try {
+      const entry = source.store.entrySections[target.sectionId].entries[target.entryId];
+      const content = entry?.versions.find(v => v.id === target.versionId)?.content;
+      if (!content || !("bullets" in content)) throw new Error("invalid target");
+      const indexed = content.bullets.map((text, i) => ({ text, i })).filter(line => line.text.trim());
+      const result = await requestJdRewrite({
+        kind: "entry", ...base, goal: target.goal,
+        entryLabel: "company" in content ? content.company : content.name,
+        entryRole: "title" in content ? content.title : "role" in content ? content.role : "",
+        bullets: indexed.map(line => line.text),
+      });
+      const rewritten = result.bullets ?? [];
+      const actions: JdRecommendationAction[] = [];
+      indexed.forEach((line, position) => {
+        const suggested = rewritten[position]?.trim();
+        if (!suggested || suggested === line.text.trim()) return;
+        actions.push({
+          id: `stream-${target.sectionId}-${target.entryId}-${line.i}`,
+          type: "rewrite_entry_bullet", sectionId: target.sectionId, entryId: target.entryId,
+          versionId: target.versionId, bulletIndex: line.i, original: line.text, suggested,
+          reason: target.reason, requirementIds: target.requirementIds,
+        });
+      });
+      mergeActions(actions, versionName);
+      setPending(current => { const next = { ...current }; delete next[key]; return next; });
+    } catch (reason) {
+      console.error("[jd-stream] entry rewrite failed", reason);
+      setPending(current => ({ ...current, [key]: "failed" }));
+    }
+  }
+
+  async function streamSummary(goal: string, reason: string, base: { jobTitle: string; companyName: string; jobDescription: string; requirementTitles: string[] }, versionName: string) {
+    try {
+      const bucket = source.store.sections.summary;
+      const original = bucket.versions.find(v => v.id === bucket.activeVersionId)?.content.text ?? "";
+      if (!original.trim()) throw new Error("empty summary");
+      const evidence = (["work", "project"] as const).flatMap(sectionId =>
+        source.store.entrySections[sectionId].order.filter(id => source.store.entrySections[sectionId].entries[id]?.enabled)
+          .flatMap(id => {
+            const entry = source.store.entrySections[sectionId].entries[id];
+            const content = entry.versions.find(v => v.id === entry.activeVersionId)?.content;
+            return content && "bullets" in content ? content.bullets.filter(line => line.trim()).slice(0, 2) : [];
+          })
+      ).slice(0, 8).join("；");
+      const result = await requestJdRewrite({ kind: "summary", ...base, goal, current: original, evidence });
+      const suggested = result.text?.trim();
+      mergeActions(!suggested || suggested === original.trim() ? [] : [{
+        id: "stream-summary", type: "rewrite_summary", sectionId: "summary",
+        original, suggested, reason, requirementIds: [],
+      }], versionName);
+      setPending(current => { const next = { ...current }; delete next.summary; return next; });
+    } catch (reason) {
+      console.error("[jd-stream] summary rewrite failed", reason);
+      setPending(current => ({ ...current, summary: "failed" }));
+    }
+  }
+
+  /** Kick off all pass-2 rewrites in parallel; each lands in the draft as it completes. */
+  function streamRewrites(planResult: JdAdaptationPlan, jobInput: Job) {
+    const versionName = `JD 适配 · ${planResult.jobTitle || "岗位"}`;
+    const base = {
+      jobTitle: jobInput.jobTitle, companyName: jobInput.companyName, jobDescription: jobInput.jobDescription,
+      requirementTitles: planResult.requirements.filter(r => r.importance === "core").map(r => r.title),
+    };
+    const keys: Record<string, "pending"> = {};
+    for (const target of planResult.rewriteTargets) keys[`${target.sectionId}:${target.entryId}`] = "pending";
+    if (planResult.summaryTarget) keys.summary = "pending";
+    if (!Object.keys(keys).length) return;
+    setPending(keys);
+    for (const target of planResult.rewriteTargets) void streamEntry(target, base, versionName);
+    if (planResult.summaryTarget) void streamSummary(planResult.summaryTarget.goal, planResult.summaryTarget.reason, base, versionName);
+  }
+
+  function retryStream(key: string) {
+    const context = streamContext.current;
+    if (!context || pending[key] !== "failed") return;
+    const versionName = `JD 适配 · ${context.plan.jobTitle || "岗位"}`;
+    const base = {
+      jobTitle: context.job.jobTitle, companyName: context.job.companyName, jobDescription: context.job.jobDescription,
+      requirementTitles: context.plan.requirements.filter(r => r.importance === "core").map(r => r.title),
+    };
+    setPending(current => ({ ...current, [key]: "pending" }));
+    if (key === "summary") {
+      if (context.plan.summaryTarget) void streamSummary(context.plan.summaryTarget.goal, context.plan.summaryTarget.reason, base, versionName);
+      return;
+    }
+    const target = context.plan.rewriteTargets.find(item => `${item.sectionId}:${item.entryId}` === key);
+    if (target) void streamEntry(target, base, versionName);
+  }
 
   async function analyze(next: Job) {
     if (busy) return;
@@ -107,6 +218,8 @@ function DraftEditor({ source, job: initialJob, id, library, fromLibrary, storag
     setEditing(false);
     setBefore(false);
     setExpanded("");
+    setPending({});
+    streamContext.current = null;
     setJob(next);
     setTitle(defaultTailoredResumeTitle(next.companyName, next.jobTitle));
     setDraft(undefined);
@@ -121,10 +234,17 @@ function DraftEditor({ source, job: initialJob, id, library, fromLibrary, storag
       const nextDraft = startDraft(source.store, source.title, result);
       setPlan(result);
       setDraft(nextDraft);
-      if (nextDraft.actions.length) setExpanded(targetKey(nextDraft.actions[0]));
+      streamContext.current = { plan: result, job: next };
+      // Expand wherever the action is: the first streaming target when pass-2 is
+      // coming, otherwise the first applied decision.
+      const firstStream = result.rewriteTargets[0];
+      setExpanded(firstStream ? `${firstStream.sectionId}:${firstStream.entryId}`
+        : result.summaryTarget ? "summary"
+        : nextDraft.actions.length ? targetKey(nextDraft.actions[0]) : "");
+      setLoading(false);
+      streamRewrites(result, next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "定制失败，请重试");
-    } finally {
       setLoading(false);
     }
   }
@@ -226,8 +346,8 @@ function DraftEditor({ source, job: initialJob, id, library, fromLibrary, storag
           busy: saving, onLocate: locate, before: before ? compose(source.store) : null,
           toolbar: <>
             <button disabled={busy} onClick={() => setDialog(true)} className="rounded-lg px-2 py-2 text-[13px] text-ink-soft hover:bg-white disabled:opacity-50">修改岗位</button>
-            <button disabled={!draft || busy} onClick={create} className="flex items-center gap-1 rounded-lg bg-signal px-3 py-2 text-[13px] font-medium text-white shadow-sm hover:bg-signal-deep disabled:opacity-50">
-              {saving && <Loader2 size={14} className="animate-spin" />}{saving ? "创建中…" : before ? "返回定制版" : "创建简历"}
+            <button disabled={!draft || busy || streaming} title={streaming ? "AI 正在优化经历，完成后即可创建" : undefined} onClick={create} className="flex items-center gap-1 rounded-lg bg-signal px-3 py-2 text-[13px] font-medium text-white shadow-sm hover:bg-signal-deep disabled:opacity-50">
+              {(saving || streaming) && <Loader2 size={14} className="animate-spin" />}{saving ? "创建中…" : streaming ? "优化中…" : before ? "返回定制版" : "创建简历"}
             </button>
           </>,
           tabs: <div className="shrink-0">
@@ -244,14 +364,16 @@ function DraftEditor({ source, job: initialJob, id, library, fromLibrary, storag
               {error} {!draft && job && <button className="ml-2 underline" onClick={() => analyze(job)}>重新分析</button>}
             </div>}
           </div>,
-          comparison: draft && <div className="sticky top-0 z-10 mx-auto flex w-fit rounded-full border border-line bg-white p-1 shadow-glass">
+          comparison: draft && <div className="sticky top-3 z-10 mx-auto flex w-fit items-center gap-1 rounded-full border border-line bg-white p-1 shadow-lg">
             {["定制前", "定制后"].map((label, i) => (
               <button key={label} aria-pressed={before === !i} onClick={() => setBefore(!i)}
-                className="rounded-full px-4 py-1.5 text-xs font-medium text-ink-muted aria-pressed:bg-signal-soft aria-pressed:text-signal">{label}</button>
+                className="rounded-full px-5 py-1.5 text-xs font-medium text-ink-muted transition-colors aria-pressed:bg-signal aria-pressed:text-white aria-pressed:shadow-sm">{label}</button>
             ))}
+            {streaming && <span className="flex items-center gap-1.5 pl-1 pr-3 text-xs text-blue-600"><Loader2 size={12} className="animate-spin" />优化中</span>}
           </div>,
           records: !editing && <TailorRecords draft={draft} plan={plan} source={source.store} loading={loading}
             expanded={expanded} setExpanded={setExpanded} setBefore={setBefore} retrying={retrying} retry={retry}
+            pending={pending} retryStream={retryStream}
             toggle={action => {
               setBefore(false);
               setDraft(current => current && changeDecision(current, source.store, action));

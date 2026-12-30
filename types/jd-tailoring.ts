@@ -1,4 +1,4 @@
-import type { EntrySectionId, StandardSectionId } from "@/lib/resume/versions";
+﻿import type { EntrySectionId, StandardSectionId } from "@/lib/resume/versions";
 
 export type JdCoverage = "covered" | "weak" | "missing";
 export type JdImportance = "core" | "bonus";
@@ -21,7 +21,23 @@ export type JdRecommendationAction =
   | (ActionBase & { type: "set_entry_enabled"; sectionId: EntrySectionId; entryId: string; enabled: boolean })
   | (ActionBase & { type: "switch_entry_version"; sectionId: EntrySectionId; entryId: string; fromVersionId: string; toVersionId: string })
   | (ActionBase & { type: "rewrite_entry_bullet"; sectionId: EntrySectionId; entryId: string; versionId: string; bulletIndex: number; original: string; suggested: string })
+  | (ActionBase & { type: "rewrite_summary"; sectionId: "summary"; original: string; suggested: string })
   | (ActionBase & { type: "switch_section_version"; sectionId: StandardSectionId; fromVersionId: string; toVersionId: string });
+
+/** Pass-1 output: which entry bullets deserve a pass-2 creative rewrite, and why. */
+export interface JdRewriteTarget {
+  sectionId: EntrySectionId;
+  entryId: string;
+  versionId: string;
+  goal: string;
+  reason: string;
+  requirementIds: string[];
+}
+
+export interface JdSummaryTarget {
+  goal: string;
+  reason: string;
+}
 
 export interface JdAdaptationPlan {
   sourceFingerprint: string;
@@ -30,6 +46,8 @@ export interface JdAdaptationPlan {
   requirements: JdRequirement[];
   evidence: ResumeEvidence[];
   actions: JdRecommendationAction[];
+  rewriteTargets: JdRewriteTarget[];
+  summaryTarget: JdSummaryTarget | null;
 }
 
 export interface SelectedTailoringActions { actionIds: string[] }

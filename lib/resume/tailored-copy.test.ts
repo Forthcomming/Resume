@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { emptyResumeContent } from "@/lib/resume/content";
 import { initSectionSubVersionsStore } from "@/lib/resume/versions";
 import { createWorkspaceFingerprint } from "@/lib/resume/tailoring";
@@ -11,7 +11,7 @@ function fixture() {
   const store = initSectionSubVersionsStore(content);
   const entryId = store.entrySections.project.order[0];
   const fingerprint = createWorkspaceFingerprint("主简历", content, store);
-  const plan: JdAdaptationPlan = { sourceFingerprint: fingerprint, jobTitle: "AI 产品经理", companyName: "示例", requirements: [], evidence: [], actions: [{ id: "hide", type: "set_entry_enabled", sectionId: "project", entryId, enabled: false, reason: "弱相关", requirementIds: [] }] };
+  const plan: JdAdaptationPlan = { sourceFingerprint: fingerprint, jobTitle: "AI 产品经理", companyName: "示例", requirements: [], evidence: [], rewriteTargets: [], summaryTarget: null, actions: [{ id: "hide", type: "set_entry_enabled", sectionId: "project", entryId, enabled: false, reason: "弱相关", requirementIds: [] }] };
   return { content, store, fingerprint, plan };
 }
 

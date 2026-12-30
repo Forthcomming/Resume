@@ -1,7 +1,7 @@
-import type { JdAdaptationPlan, JdRecommendationAction as Action } from "@/types/jd-tailoring";
+﻿import type { JdAdaptationPlan, JdRecommendationAction as Action } from "@/types/jd-tailoring";
 import type { SharedSectionLibrary } from "./shared-library";
 import { buildTailoredWorkspace } from "./tailored-copy";
-import { selectCompatibleActions, stableSerialize } from "./tailoring";
+import { applyTailoringActions, selectCompatibleActions, stableSerialize } from "./tailoring";
 import {
   composeFromSectionSubVersions, createSubVersion, sanitizeSectionSubVersionsStore,
   setActiveEntryVersion, setActiveSectionVersion, setEntryEnabled, updateActiveEntryVersionContent,
@@ -22,11 +22,12 @@ export const targetKey = (action: Action) =>
 export function startDraft(source: Store, title: string, plan: JdAdaptationPlan): Draft {
   const visibility = plan.actions.filter(a => a.type === "set_entry_enabled" && a.sectionId !== "education");
   const switches = plan.actions.filter(a => a.type === "switch_entry_version" || a.type === "switch_section_version");
-  const rewrites = plan.actions.filter(a => a.type === "rewrite_entry_bullet");
+  const rewrites = plan.actions.filter(a => a.type === "rewrite_entry_bullet" || a.type === "rewrite_summary");
   const actionIds = selectCompatibleActions([...visibility, ...switches, ...rewrites]);
   const actions = plan.actions.filter(a => {
     if (!actionIds.includes(a.id)) return false;
     if (a.type === "switch_section_version") return source.sections[a.sectionId].activeVersionId !== a.toVersionId;
+    if (a.type === "rewrite_summary") return true;
     const entry = source.entrySections[a.sectionId].entries[a.entryId];
     if (!entry) return false;
     if (a.type === "set_entry_enabled") return entry.enabled !== a.enabled;
@@ -54,8 +55,13 @@ function line(store: Store, action: Rewrite) {
 // Manual changes supersede the corresponding AI decision, not the whole resume.
 export function manuallyChanged(draft: Draft, action: Action) {
   const { store, applied } = draft;
-  if (action.type === "switch_section_version") {
-    return JSON.stringify(active(store.sections[action.sectionId])) !== JSON.stringify(active(applied.sections[action.sectionId]));
+  if (action.type === "switch_section_version" || action.type === "rewrite_summary") {
+    // Compare selection + content, not version metadata: streamed merges create
+    // the same logical version in both stores with matching ids but distinct timestamps.
+    const current = store.sections[action.sectionId];
+    const expected = applied.sections[action.sectionId];
+    return current.activeVersionId !== expected.activeVersionId ||
+      stableSerialize(active(current)?.content) !== stableSerialize(active(expected)?.content);
   }
   const current = store.entrySections[action.sectionId].entries[action.entryId];
   const expected = applied.entrySections[action.sectionId].entries[action.entryId];
@@ -63,7 +69,7 @@ export function manuallyChanged(draft: Draft, action: Action) {
   if (action.type === "set_entry_enabled") return false;
   if (current.activeVersionId !== expected.activeVersionId) return true;
   if (action.type === "rewrite_entry_bullet") return line(store, action) !== line(applied, action);
-  return JSON.stringify(active(current)) !== JSON.stringify(active(expected));
+  return stableSerialize(active(current)?.content) !== stableSerialize(active(expected)?.content);
 }
 
 function replaceLine(store: Store, action: Rewrite, text: string) {
@@ -88,6 +94,12 @@ export function changeDecision(draft: Draft, source: Store, action: Action, sugg
     if (a.type === "set_entry_enabled") return setEntryEnabled(store, a.sectionId, a.entryId, restore ? a.enabled : !a.enabled);
     if (a.type === "switch_section_version") {
       return setActiveSectionVersion(store, a.sectionId, restore ? a.toVersionId : source.sections[a.sectionId].activeVersionId);
+    }
+    if (a.type === "rewrite_summary") {
+      const generated = store.sections.summary.versions.find(v =>
+        v.createdBy === "ai" && !source.sections.summary.versions.some(o => o.id === v.id));
+      if (!generated) return store;
+      return setActiveSectionVersion(store, "summary", restore ? generated.id : source.sections.summary.activeVersionId);
     }
     const original = source.entrySections[a.sectionId].entries[a.entryId];
     const entry = store.entrySections[a.sectionId].entries[a.entryId];
@@ -179,4 +191,25 @@ export function isolateDraft(store: Store, library: SharedSectionLibrary) {
     }
   }
   return result;
+}
+
+/**
+ * Merge pass-2 rewrite actions into a live draft as they stream in.
+ * Both stores must receive identical version ids — the manual-edit detector
+ * compares them — so the two applications share one pre-generated id sequence
+ * consumed in the same deterministic order.
+ */
+export function mergeRewriteActions(draft: Draft, newActions: Action[], versionName: string): Draft {
+  if (!newActions.length) return draft;
+  const ids = Array.from({ length: newActions.length + 1 }, () => crypto.randomUUID());
+  const sequence = () => {
+    let index = 0;
+    return () => ids[index++];
+  };
+  return {
+    ...draft,
+    store: applyTailoringActions(draft.store, newActions, versionName, { nextId: sequence() }),
+    applied: applyTailoringActions(draft.applied, newActions, versionName, { nextId: sequence() }),
+    actions: [...draft.actions, ...newActions],
+  };
 }

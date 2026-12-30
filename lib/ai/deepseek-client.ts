@@ -20,6 +20,7 @@ export interface DeepseekJsonRequestOptions {
   userPrompt: string;
   temperature?: number;
   timeoutMs?: number;
+  model?: string;
   errors: DeepseekJsonErrors;
 }
 
@@ -50,11 +51,12 @@ export async function requestDeepseekJson<T>({
   userPrompt,
   temperature = 0.2,
   timeoutMs = 60_000,
+  model: modelOverride,
   errors,
 }: DeepseekJsonRequestOptions): Promise<T> {
   const apiKey = resolveDeepseekApiKey();
   const baseUrl = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com";
-  const model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
+  const model = modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-chat";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 

@@ -1,4 +1,4 @@
-import {
+﻿import {
   emptyEducationEntry,
   emptyResumeContent,
   emptyProjectEntry,
@@ -1031,12 +1031,12 @@ export function setActiveEntryVersion(store: SectionSubVersionsStore, sectionId:
   } as SectionSubVersionsStore;
 }
 
-export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: AnyEntryContent; createdBy?: SectionCreatedBy }): SectionSubVersionsStore {
+export function addEntryVersion(store: SectionSubVersionsStore, sectionId: EntrySectionId, entryId: string, name: string, options?: { content?: AnyEntryContent; createdBy?: SectionCreatedBy; id?: string }): SectionSubVersionsStore {
   const section = store.entrySections[sectionId];
   const entry = section.entries[entryId];
   if (!entry) return store;
   const active = entry.versions.find((version) => version.id === entry.activeVersionId) ?? entry.versions[0];
-  const version = createSubVersion(name.trim() || "新写法", options?.content ?? active.content, options?.createdBy ?? "user");
+  const version = createSubVersion(name.trim() || "新写法", options?.content ?? active.content, options?.createdBy ?? "user", options?.id);
   return {
     ...store,
     entrySections: { ...store.entrySections, [sectionId]: { ...section, entries: { ...section.entries, [entryId]: { ...entry, activeVersionId: version.id, versions: [...entry.versions, version] } } } },
@@ -1146,6 +1146,7 @@ export function addSectionSubVersion(
     content?: ResumeContent[SectionId];
     createdBy?: SectionCreatedBy;
     activate?: boolean;
+    id?: string;
   }
 ): SectionSubVersionsStore {
   const bucket = store.sections[sectionId];
@@ -1157,7 +1158,8 @@ export function addSectionSubVersion(
   const version = createSubVersion(
     name.trim() || "新写法",
     content,
-    options?.createdBy ?? "user"
+    options?.createdBy ?? "user",
+    options?.id
   );
   const activate = options?.activate !== false;
 

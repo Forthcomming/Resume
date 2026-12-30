@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -166,7 +166,7 @@ export function EditorSurface({ id, initialLibrary = null, persistence, tailorin
       </div>
 
       <div className="resume-editor-main flex min-h-0 flex-1">
-        <div id="resume-edit-pane" className={`${showPreview ? "hidden lg:flex" : "flex"} no-print relative w-full min-w-0 flex-col border-r border-line bg-[#FBFAFE] lg:w-[46%]`}>
+        <div id="resume-edit-pane" className={`${showPreview ? "hidden lg:flex" : "flex"} no-print relative w-full min-w-0 flex-col border-r border-line bg-white shadow-[4px_0_24px_rgba(76,29,149,0.06)] lg:w-[46%]`}>
           {tailoring?.tabs}
           {tailoring?.records}
           <div hidden={!!tailoring?.records} className="relative min-h-0 flex-1">

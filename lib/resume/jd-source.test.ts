@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { emptyEducationEntry, emptyResumeContent, emptyWorkEntry } from "./content";
 import { emptyResumeAssemblyConfig, splitStoreToLibraryAndAssembly } from "./shared-library";
 import { initSectionSubVersionsStore, parseSectionSubVersionsStore } from "./versions";
@@ -19,7 +19,7 @@ describe("JD source selection", () => {
     const fp = createWorkspaceFingerprint("test", flat, parsed);
     const result = buildTailoredWorkspace({
       sourceTitle: "test", sourceContent: flat, sourceStore: store, expectedFingerprint: fp,
-      plan: { sourceFingerprint: fp, actions: [], requirements: [], evidence: [], companyName: "", jobTitle: "design" },
+      plan: { sourceFingerprint: fp, actions: [], requirements: [], evidence: [], rewriteTargets: [], summaryTarget: null, companyName: "", jobTitle: "design" },
       selected: { actionIds: [] }, outputTitle: "copy",
     });
     expect(result.content).toEqual(content);

@@ -1,6 +1,7 @@
-import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
+﻿import type { ProjectEntry, ResumeContent, WorkEntry } from "@/lib/resume/content";
 import {
   addEntryVersion,
+  addSectionSubVersion,
   sanitizeSectionSubVersionsStore,
   setActiveEntryVersion,
   setActiveSectionVersion,
@@ -36,11 +37,14 @@ type EntryRewrite = Extract<JdRecommendationAction, { type: "rewrite_entry_bulle
 function conflicts(a: JdRecommendationAction, b: JdRecommendationAction) {
   if (a.sectionId !== b.sectionId) return false;
   if (a.type === "switch_section_version" || b.type === "switch_section_version") return true;
+  if (a.type === "rewrite_summary" || b.type === "rewrite_summary") return a.type === b.type;
+  if (!("entryId" in a) || !("entryId" in b)) return false;
   if (a.entryId !== b.entryId) return false;
   if (a.type === "set_entry_enabled") return !a.enabled || b.type === "set_entry_enabled";
   if (b.type === "set_entry_enabled") return !b.enabled;
-  if (a.type === "switch_entry_version") return b.type === "switch_entry_version" || a.toVersionId !== b.versionId;
-  if (b.type === "switch_entry_version") return b.toVersionId !== a.versionId;
+  if (a.type === "switch_entry_version") return b.type === "switch_entry_version" || (b.type === "rewrite_entry_bullet" && a.toVersionId !== b.versionId);
+  if (b.type === "switch_entry_version") return a.type === "rewrite_entry_bullet" && b.toVersionId !== a.versionId;
+  if (a.type !== "rewrite_entry_bullet" || b.type !== "rewrite_entry_bullet") return false;
   return a.versionId !== b.versionId || a.bulletIndex === b.bulletIndex;
 }
 
@@ -53,7 +57,7 @@ export function selectCompatibleActions(actions: JdRecommendationAction[]) {
   return selected.map(action => action.id);
 }
 
-export function applyTailoringActions(sourceStore: SectionSubVersionsStore, actions: JdRecommendationAction[], versionName: string): SectionSubVersionsStore {
+export function applyTailoringActions(sourceStore: SectionSubVersionsStore, actions: JdRecommendationAction[], versionName: string, options?: { nextId?: () => string }): SectionSubVersionsStore {
   let result = sanitizeSectionSubVersionsStore(sourceStore);
   const finalEnabled = new Map<string, boolean>();
   for (const action of actions) if (action.type === "set_entry_enabled") finalEnabled.set(`${action.sectionId}:${action.entryId}`, action.enabled);
@@ -64,6 +68,20 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
     if (action.sectionId === "education" && action.type !== "set_entry_enabled") {
       throw new Error("教育经历不支持切换或创建写法");
     }
+  }
+
+  for (const action of actions) {
+    if (action.type !== "rewrite_summary") continue;
+    const bucket = result.sections.summary;
+    const activeVersion = bucket.versions.find((version) => version.id === bucket.activeVersionId);
+    if (!activeVersion || activeVersion.content.text.trim() !== action.original.trim()) {
+      throw new Error("原始个人优势已变化");
+    }
+    result = addSectionSubVersion(result, "summary", versionName, {
+      content: { text: action.suggested.trim() },
+      createdBy: "ai",
+      id: options?.nextId?.(),
+    });
   }
 
   for (const action of actions) {
@@ -102,6 +120,7 @@ export function applyTailoringActions(sourceStore: SectionSubVersionsStore, acti
     result = addEntryVersion(result, first.sectionId, first.entryId, versionName, {
       content: next,
       createdBy: "ai",
+      id: options?.nextId?.(),
     });
   }
   return result;
