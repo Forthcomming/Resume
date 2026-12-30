@@ -17,10 +17,11 @@ import {
   type ResumeContent,
 } from "@/lib/resume/content";
 import {
-  sanitizeSectionSubVersionsStore,
+  composeFromSectionSubVersions,
   type SectionSubVersionsStore,
 } from "@/lib/resume/versions";
 import type { Resume } from "@/types/resume";
+import { isolateDraft } from "@/lib/resume/jd-draft";
 
 function byUpdatedDesc(a: Resume, b: Resume): number {
   return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
@@ -142,7 +143,6 @@ export async function createResume(
  */
 export async function createResumeWorkspace(
   title: string,
-  content: ResumeContent,
   versionStore: SectionSubVersionsStore
 ): Promise<string | null> {
   const userId = await getCurrentUserId();
@@ -151,16 +151,16 @@ export async function createResumeWorkspace(
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
-  const sanitized = sanitizeSectionSubVersionsStore(versionStore);
-  const { library, assembly } = splitStoreToLibraryAndAssembly(sanitized);
-
   const { data: current, error: readError } = await supabase
     .from("section_libraries").select("library").eq("user_id", userId).maybeSingle();
   if (readError) return null;
-  const merged = mergeSharedLibraries(parseSharedSectionLibrary(current?.library), library);
+  const existing = parseSharedSectionLibrary(current?.library);
+  const isolated = isolateDraft(versionStore, existing);
+  const { library, assembly } = splitStoreToLibraryAndAssembly(isolated);
+  const merged = mergeSharedLibraries(existing, library);
   const { data, error } = await supabase.rpc("create_tailored_resume", {
     p_title: title.trim(),
-    p_content: content,
+    p_content: composeFromSectionSubVersions(isolated),
     p_assembly: assembly,
     p_previous: current?.library ?? null,
     p_library: merged,

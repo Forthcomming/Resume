@@ -99,7 +99,7 @@ export function ReferenceResumeContent({
 
   return (
     <div className="reference-resume">
-      <header className="reference-resume-header">
+      <header data-jd-target="basic_info" className="reference-resume-header">
         <div>
           <h1><Emphasis text={info.name || "你的姓名"} /></h1>
           {contacts.length > 0 && <p className="reference-resume-contact">{contacts.map((item) => <span key={item}><InlineText text={item} /></span>)}</p>}
@@ -112,7 +112,7 @@ export function ReferenceResumeContent({
       </header>
 
       {advantages.length > 0 && (
-        <section>
+        <section data-jd-target="summary">
           <h2><Emphasis text="个人优势" /></h2>
           <div className="reference-resume-inset">
             <Items items={advantages} />
@@ -141,7 +141,7 @@ export function ReferenceResumeContent({
         <section>
           <h2><Emphasis text="实习经历" /></h2>
           {work.entries.map((entry, index) => (
-            <div className="reference-resume-inset reference-resume-experience" key={index}>
+            <div data-jd-target={`work:${index}`} className="reference-resume-inset reference-resume-experience" key={index}>
               <div className="reference-resume-work-row">
                 <span className="reference-resume-entry-date"><Emphasis text={dates(entry.startDate, entry.endDate)} /></span>
                 <span className="reference-resume-entry-main"><Emphasis text={entry.company} />{entry.location && <> · <InlineText text={entry.location} /></>}</span>
@@ -158,7 +158,7 @@ export function ReferenceResumeContent({
         <section>
           <h2><Emphasis text="项目经历" /></h2>
           {project.entries.map((entry, index) => (
-            <div className="reference-resume-inset reference-resume-experience" key={index}>
+            <div data-jd-target={`project:${index}`} className="reference-resume-inset reference-resume-experience" key={index}>
               <div className="reference-resume-work-row">
                 <span className="reference-resume-entry-date"><Emphasis text={dates(entry.startDate, entry.endDate)} /></span>
                 <span className="reference-resume-entry-main"><Emphasis text={entry.name} /></span>
@@ -174,7 +174,7 @@ export function ReferenceResumeContent({
       )}
 
       {skillItems.length > 0 && (
-        <section>
+        <section data-jd-target="skills">
           <h2><Emphasis text="技能特长" /></h2>
           <div className="reference-resume-inset">
             <Items items={skillItems} />

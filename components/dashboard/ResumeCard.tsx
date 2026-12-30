@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, MoreHorizontal, Pencil, Sparkles, Trash2 } from "lucide-react";
 import type { Resume } from "@/types/resume";
+import { JobDialog } from "@/components/resume/tailor/JobDialog";
 import { DEMO_USER_ID } from "@/lib/resume/schema";
 import { removeLocalResume, upsertLocalResume } from "@/lib/resume/local-storage";
 import {
@@ -57,7 +58,8 @@ export function ResumeCard({
   const href = localOnly
     ? `/resume/${resume.id}?title=${encodeURIComponent(resume.title)}`
     : `/resume/${resume.id}`;
-  const tailorHref = `/resume/${resume.id}/tailor?title=${encodeURIComponent(resume.title)}`;
+  const [tailoring, setTailoring] = useState(false);
+  const [jobError, setJobError] = useState("");
 
   useEffect(() => {
     setDraftTitle(resume.title);
@@ -163,15 +165,15 @@ export function ResumeCard({
             className="glass-control absolute right-0 mt-1 w-36 overflow-hidden rounded-xl py-1"
             onClick={(e) => e.stopPropagation()}
           >
-            <Link
+            <button
+              type="button"
               role="menuitem"
-              href={tailorHref}
-              onClick={() => setMenuOpen(false)}
+              onClick={() => { setMenuOpen(false); setJobError(""); setTailoring(true); }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink hover:bg-fog-soft"
             >
               <Sparkles size={14} strokeWidth={2} />
               AI 按 JD 定制
-            </Link>
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -203,6 +205,16 @@ export function ResumeCard({
         ) : null}
       </div>
 
+      {tailoring && <JobDialog error={jobError} onClose={() => setTailoring(false)} onSubmit={job => {
+        try {
+          sessionStorage.setItem(`jd-prefill:${resume.id}`, JSON.stringify(job));
+        } catch {
+          setJobError("无法暂存岗位信息，请检查浏览器存储空间");
+          return;
+        }
+        setTailoring(false);
+        router.push(`/resume/${resume.id}/tailor?title=${encodeURIComponent(resume.title)}`);
+      }} />}
       {renaming ? (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"

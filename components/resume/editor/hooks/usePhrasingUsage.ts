@@ -18,11 +18,12 @@ function readLocalSources(): ResumeUsageSource[] {
 }
 
 /** Which other resumes show a phrasing. Local assemblies fill gaps the cloud list misses. */
-export function usePhrasingUsage(resumeId: string) {
+export function usePhrasingUsage(resumeId: string, draft = false) {
   const [sources, setSources] = useState<ResumeUsageSource[]>([]);
 
   /** Re-pulls local + cloud usage data, updates state, and returns the fresh sources. */
   const refreshUsage = useCallback(async (): Promise<ResumeUsageSource[]> => {
+    if (draft) return [];
     const local = readLocalSources();
     setSources(local);
     const cloud = await listResumeUsageSourcesAction().catch(() => []);
@@ -31,9 +32,10 @@ export function usePhrasingUsage(resumeId: string) {
     const merged = [...cloud, ...local.filter(({ id }) => !cloudIds.has(id))];
     setSources(merged);
     return merged;
-  }, []);
+  }, [draft]);
 
   useEffect(() => {
+    if (draft) return;
     let cancelled = false;
     const refresh = async () => {
       const local = readLocalSources();
@@ -52,7 +54,7 @@ export function usePhrasingUsage(resumeId: string) {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [resumeId]);
+  }, [resumeId, draft]);
 
   const usedElsewhere = useCallback(
     (target: PhrasingTarget) => findResumesUsingPhrasing(sources, target, resumeId),

@@ -28,7 +28,7 @@ export default async function ResumeTailorPage({
       <TailorWorkspace
         resumeId={params.id}
         sourceTitle={resume?.title ?? fallbackTitle ?? "未命名简历"}
-        initialContent={source?.content ?? null}
+        initialLibrary={workspace?.library ?? null}
         initialVersionStore={source?.store ?? null}
         serverUpdatedAt={workspace?.updatedAt ?? null}
         draft={draft}

@@ -9,7 +9,7 @@ import {
 } from "@/lib/resume/versions";
 import type { JdRecommendationAction } from "@/types/jd-tailoring";
 
-function stableSerialize(value: unknown): string {
+export function stableSerialize(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
   const record = value as Record<string, unknown>;

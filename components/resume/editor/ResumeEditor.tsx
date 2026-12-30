@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Info, Undo2, X } from "lucide-react";
 import { EditorTopBar } from "./EditorTopBar";
@@ -49,8 +49,27 @@ export function ResumeEditor({
     initialVersionStore,
     serverUpdatedAt,
   });
-  const versions = useResumeVersions(persistence.store, persistence.setStore);
-  const { usedElsewhere, refreshUsage, freshUsageOf } = usePhrasingUsage(id);
+  return <EditorSurface id={id} initialLibrary={initialLibrary} persistence={persistence} />;
+}
+
+type Persistence = ReturnType<typeof useResumePersistence>;
+
+export function EditorSurface({ id, initialLibrary = null, persistence, tailoring }: {
+  id: string;
+  initialLibrary?: SharedSectionLibrary | null;
+  persistence: Pick<Persistence, "store" | "setStore" | "resumeTitle"> & Partial<Pick<Persistence, "saveState" | "retrySave" | "updateResumeTitle">>;
+  tailoring?: {
+    toolbar: ReactNode;
+    tabs: ReactNode;
+    records: ReactNode;
+    comparison: ReactNode;
+    before: ResumeContent | null;
+    onLocate: (key: string) => boolean;
+    busy: boolean;
+  };
+}) {
+  const versions = useResumeVersions(persistence.store, persistence.setStore, !!tailoring);
+  const { usedElsewhere, refreshUsage, freshUsageOf } = usePhrasingUsage(id, !!tailoring);
   const { requestUnlink, unlinkDialog } = useUnlinkPhrasingConfirmation(
     freshUsageOf,
     persistence.resumeTitle
@@ -113,8 +132,11 @@ export function ResumeEditor({
   }
 
   return (
-    <div className="resume-editor-shell flex h-dvh flex-col bg-fog-soft">
+    <div className="resume-editor-shell flex h-dvh flex-col bg-fog-soft" ref={node => {
+      if (node) node.inert = !!tailoring?.busy;
+    }}>
       <EditorTopBar
+        actions={tailoring?.toolbar}
         title={persistence.resumeTitle}
         saveState={persistence.saveState}
         onTitleChange={persistence.updateResumeTitle}
@@ -145,17 +167,20 @@ export function ResumeEditor({
 
       <div className="resume-editor-main flex min-h-0 flex-1">
         <div id="resume-edit-pane" className={`${showPreview ? "hidden lg:flex" : "flex"} no-print relative w-full min-w-0 flex-col border-r border-line bg-[#FBFAFE] lg:w-[46%]`}>
-          <div className="relative min-h-0 flex-1">
+          {tailoring?.tabs}
+          {tailoring?.records}
+          <div hidden={!!tailoring?.records} className="relative min-h-0 flex-1">
             <div className="h-full space-y-3 overflow-auto p-3 sm:p-5">
-            <p className="flex items-start gap-2 rounded-xl bg-signal-soft px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
+            {!tailoring && <p className="flex items-start gap-2 rounded-xl bg-signal-soft px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
               <Info size={14} className="mt-px shrink-0 text-signal" />
               <span>编辑内容自动保存，右侧预览就是最终导出的 PDF 效果。</span>
-            </p>
+            </p>}
             {orderedSections.map((section, index) => {
               const sectionId = section.id as SectionId;
               if (sectionId === "work" || sectionId === "project" || sectionId === "education") {
                 return (
                   <ModularExperienceSection
+                    draft={!!tailoring}
                     key={sectionId}
                     sectionId={sectionId}
                     title={versions.getDisplayTitle(sectionId)}
@@ -257,11 +282,15 @@ export function ResumeEditor({
           </div>
         </div>
 
-        <div ref={previewStage} id="resume-preview-pane" className={`${showPreview ? "block" : "hidden lg:block"} resume-print-stage desk-grid w-full min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-gutter:stable] lg:flex-1 lg:px-10 print:block`}>
+        <div ref={previewStage} id="resume-preview-pane" onClick={tailoring ? event => {
+          const key = (event.target as HTMLElement).closest<HTMLElement>("[data-jd-target]")?.dataset.jdTarget;
+          if (key && tailoring.onLocate(key)) setShowPreview(false);
+        } : undefined} className={`${showPreview ? "block" : "hidden lg:block"} resume-print-stage desk-grid w-full min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-gutter:stable] lg:flex-1 lg:px-10 print:block`}>
+          {tailoring?.comparison}
           <ResumePreview
             referenceLayout
             title={persistence.resumeTitle}
-            content={versions.composedContent}
+            content={tailoring?.before ?? versions.composedContent}
             sectionOrder={versions.sectionOrder}
             sectionTitles={store.sectionTitles}
           />

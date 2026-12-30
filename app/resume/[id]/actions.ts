@@ -15,15 +15,11 @@ import type { ResumeUsageSource } from "@/lib/resume/phrasing-usage";
 import { getResumeWorkspace } from "@/services/resume-content";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isCloudSyncEnabled } from "@/lib/storage/mode";
-import { buildTailoredWorkspace } from "@/lib/resume/tailored-copy";
+import { createWorkspaceFingerprint } from "@/lib/resume/tailoring";
 import { splitStoreToLibraryAndAssembly } from "@/lib/resume/shared-library";
 import { resolveJdSource } from "@/lib/resume/jd-source";
 import type { ResumeContent } from "@/lib/resume/content";
 import type { SectionSubVersionsStore } from "@/lib/resume/versions";
-import type {
-  JdAdaptationPlan,
-  SelectedTailoringActions,
-} from "@/types/jd-tailoring";
 
 function isCloudSavingConfigured() {
   return isCloudSyncEnabled() && isSupabaseConfigured;
@@ -82,8 +78,8 @@ export async function deleteResumeAction(
 
 export async function createTailoredResumeAction(input: {
   sourceResumeId: string;
-  plan: JdAdaptationPlan;
-  selected: SelectedTailoringActions;
+  fingerprint: string;
+  draft: SectionSubVersionsStore;
   outputTitle: string;
 }): Promise<{
   ok: boolean;
@@ -109,20 +105,11 @@ export async function createTailoredResumeAction(input: {
 
   try {
     const source = resolveJdSource(input.sourceResumeId, workspace);
-    const tailored = buildTailoredWorkspace({
-      sourceTitle: resume.title,
-      sourceContent: source.content,
-      sourceStore: source.store,
-      expectedFingerprint: input.plan.sourceFingerprint,
-      plan: input.plan,
-      selected: input.selected,
-      outputTitle: input.outputTitle,
-    });
-    const id = await createResumeWorkspace(
-      tailored.title,
-      tailored.content,
-      tailored.versionStore
-    );
+    if (createWorkspaceFingerprint(resume.title, source.content, source.store) !== input.fingerprint) {
+      throw new Error("原简历内容已更新，请刷新后重新定制");
+    }
+    if (!input.outputTitle.trim()) throw new Error("请填写新简历名称");
+    const id = await createResumeWorkspace(input.outputTitle, input.draft);
     if (!id) {
       return {
         ok: false,

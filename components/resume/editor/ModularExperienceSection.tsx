@@ -52,6 +52,7 @@ export function entryExpandKey(sectionId: EntrySectionId, entryId: string) {
 }
 
 export function ModularExperienceSection({
+  draft = false,
   sectionId,
   title,
   defaultTitle,
@@ -66,6 +67,7 @@ export function ModularExperienceSection({
   resumeTitle,
   onSwitched,
 }: {
+  draft?: boolean;
   sectionId: EntrySectionId;
   title: string;
   defaultTitle: string;
@@ -233,7 +235,11 @@ export function ModularExperienceSection({
                 </div>
               ) : null}
 
-              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => versionId !== active.id && switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => { const error = removeSharedEntryVersion(store, sectionId, entryId, versionId); if (!error) updateStore((value) => deleteEntryVersion(value, sectionId, entryId, versionId)); return error; }} deleteBlockedReason={blockedReason} usageOf={usageOf} onClose={() => setManageId(null)} />
+              <SectionVersionModal open={manageId === entryId} sectionTitle={label} versions={entry.versions} activeVersionId={entry.activeVersionId} onActiveVersionChange={(versionId) => versionId !== active.id && switchTo(versionId, `「${label}」已换成「${entry.versions.find(({ id }) => id === versionId)?.name ?? ""}」`)} onCreateSubVersion={(name) => updateStore((value) => addEntryVersion(value, sectionId, entryId, name))} onRenameSubVersion={(versionId, name) => updateStore((value) => renameEntryVersion(value, sectionId, entryId, versionId, name))} onDuplicateSubVersion={(versionId) => updateStore((value) => duplicateEntryVersion(value, sectionId, entryId, versionId))} onDeleteSubVersion={(versionId) => {
+                const error = draft ? null : removeSharedEntryVersion(store, sectionId, entryId, versionId);
+                if (!error) updateStore((value) => deleteEntryVersion(value, sectionId, entryId, versionId));
+                return error;
+              }} deleteBlockedReason={blockedReason} usageOf={usageOf} onClose={() => setManageId(null)} />
             </div>
           );
         })}
@@ -259,4 +265,3 @@ export function ModularExperienceSection({
     </div>
   );
 }
-

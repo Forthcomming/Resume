@@ -25,6 +25,7 @@ import { readExperienceLibrary } from "@/app/experiences/actions";
 import { listExperiences } from "@/lib/resume/experience-library";
 import { buildScratchResumeWorkspace } from "@/lib/resume/scratch-resume";
 import { buildJdSource } from "@/lib/resume/jd-source";
+import { JobDialog, type Job } from "@/components/resume/tailor/JobDialog";
 import { defaultTailoredResumeTitle } from "@/lib/resume/tailoring";
 import { isCloudSyncEnabled } from "@/lib/storage/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -82,9 +83,6 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
   const [library, setLibrary] = useState<SharedSectionLibrary | null>(null);
   const experiences = library ? listExperiences(library) : [];
   const [picked, setPicked] = useState<string[]>([]);
-  const [jdCompany, setJdCompany] = useState("");
-  const [jdJob, setJdJob] = useState("");
-  const [jdText, setJdText] = useState("");
   const [libraryState, setLibraryState] = useState<"loading" | "ready" | "error">("loading");
   const [reload, setReload] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,9 +115,6 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
       setTitle("");
       setErrorMsg("");
       setPicked([]);
-      setJdCompany("");
-      setJdJob("");
-      setJdText("");
     }
   }, [open]);
 
@@ -204,18 +199,15 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     }
   };
 
-  const startTailorCreate = () => {
-    const job = jdJob.trim();
-    const jd = jdText.trim();
-    if (!job || jd.length < 80 || !library || libraryState !== "ready") return;
-    const company = jdCompany.trim();
-    const name = defaultTailoredResumeTitle(company, job);
+  const startTailorCreate = (job: Job) => {
+    if (!library || libraryState !== "ready") return;
+    const name = defaultTailoredResumeTitle(job.companyName, job.jobTitle);
 
     const id = crypto.randomUUID();
     try {
       const { store } = buildJdSource(library);
       sessionStorage.setItem(`jd-prefill:${id}`, JSON.stringify({
-        companyName: company, jobTitle: job, jobDescription: jd, store,
+        ...job, store,
       }));
     } catch {
       setErrorMsg("无法暂存定制素材，请检查浏览器存储空间后重试");
@@ -225,6 +217,12 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
     onClose();
     router.push(`/resume/${id}/tailor?draft=1&title=${encodeURIComponent(name)}`);
   };
+
+  if (step === "tailor") return (
+    <JobDialog onBack={() => setStep("choose")} onClose={onClose} onSubmit={startTailorCreate}
+      loading={libraryState === "loading"} error={errorMsg}
+      retry={libraryState === "error" ? () => setReload(n => n + 1) : undefined} />
+  );
 
   const startScratch = () => {
     const name = title.trim();
@@ -437,71 +435,6 @@ export function NewResumeDialog({ open, onClose }: NewResumeDialogProps) {
                 className="mt-4 h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
               >
                 开始编辑
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === "tailor" && (
-          <>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setStep("choose")}
-                aria-label="返回"
-                className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-white/60 hover:text-ink"
-              >
-                <ChevronLeft size={18} strokeWidth={2} />
-              </button>
-              <h2 className="text-[20px] font-semibold tracking-tight text-ink">
-                按 JD 定制
-              </h2>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-[13px] font-medium text-ink-soft">
-                  公司（选填）
-                  <input
-                    type="text"
-                    value={jdCompany}
-                    onChange={(e) => setJdCompany(e.target.value)}
-                    placeholder="例如：字节跳动"
-                    className="glass-control mt-1.5 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
-                  />
-                </label>
-                <label className="block text-[13px] font-medium text-ink-soft">
-                  岗位
-                  <input
-                    type="text"
-                    value={jdJob}
-                    onChange={(e) => setJdJob(e.target.value)}
-                    placeholder="例如：产品经理"
-                    className="glass-control mt-1.5 h-11 w-full rounded-[10px] px-3.5 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
-                  />
-                </label>
-              </div>
-              <label className="block text-[13px] font-medium text-ink-soft">
-                岗位描述（JD）
-                <textarea
-                  value={jdText}
-                  onChange={(e) => setJdText(e.target.value)}
-                  rows={7}
-                  placeholder="粘贴完整的岗位描述（至少 80 字）"
-                  className="glass-control mt-1.5 w-full resize-none rounded-[10px] px-3.5 py-3 text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-signal/20"
-                />
-              </label>
-
-              {libraryState === "error" ? (
-                <button type="button" onClick={() => setReload(n => n + 1)} className="text-sm text-red-700">经历库加载失败，点击重试</button>
-              ) : errorMsg ? <p role="alert" className="text-sm text-red-700">{errorMsg}</p> : null}
-              <button
-                type="button"
-                onClick={startTailorCreate}
-                disabled={libraryState !== "ready" || !jdJob.trim() || jdText.trim().length < 80}
-                className="h-11 w-full rounded-lg bg-signal text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-signal/40 disabled:shadow-none disabled:hover:opacity-100"
-              >
-                {libraryState === "loading" ? "正在读取经历…" : "开始定制"}
               </button>
             </div>
           </>

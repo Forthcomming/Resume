@@ -53,7 +53,8 @@ export interface UseResumeVersionsResult {
 
 export function useResumeVersions(
   store: SectionSubVersionsStore | null,
-  setStore: Dispatch<SetStateAction<SectionSubVersionsStore | null>>
+  setStore: Dispatch<SetStateAction<SectionSubVersionsStore | null>>,
+  draft = false
 ): UseResumeVersionsResult {
   const composedContent = useMemo(
     () => (store ? composeFromSectionSubVersions(store) : emptyResumeContent()),
@@ -134,7 +135,7 @@ export function useResumeVersions(
         return { ok: false as const, reason: "当前简历正在使用这个写法，请先切换到其他写法再删除" };
       }
       try {
-        deleteLocalSharedSectionVersion(sectionId, versionId, store);
+        if (!draft) deleteLocalSharedSectionVersion(sectionId, versionId, store);
       } catch (err) {
         return {
           ok: false as const,
@@ -146,7 +147,7 @@ export function useResumeVersions(
       );
       return { ok: true as const };
     },
-    [store, setStore]
+    [store, setStore, draft]
   );
   const moveSection = useCallback(
     (sectionId: SectionId, direction: -1 | 1) =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, FileText, Check, Download, Loader2, Pencil } from "lucide-react";
 import { isCloudSyncEnabled } from "@/lib/storage/mode";
@@ -15,7 +15,9 @@ export function EditorTopBar({
   onExportPdf,
   onRetrySave,
   exportingPdf = false,
+  actions,
 }: {
+  actions?: ReactNode;
   title: string;
   saveState?: SaveState;
   onTitleChange?: (title: string) => void;
@@ -93,7 +95,7 @@ export function EditorTopBar({
         </button>
       )}
 
-      {saveState === "saving" ? (
+      {actions ? null : saveState === "saving" ? (
         <span role="status" className="ml-1 flex shrink-0 items-center gap-1.5 rounded-full bg-fog-soft/80 px-2.5 py-1 text-[11px] text-ink-muted">
           <Loader2 size={12} strokeWidth={2} className="animate-spin" />
           保存中…
@@ -115,7 +117,7 @@ export function EditorTopBar({
         </span>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <button
+        {actions ?? <button
           type="button"
           onClick={onExportPdf}
           disabled={exportingPdf}
@@ -127,7 +129,7 @@ export function EditorTopBar({
             <Download size={15} strokeWidth={2} />
           )}
           {exportingPdf ? "生成中…" : "下载 PDF"}
-        </button>
+        </button>}
       </div>
     </header>
   );
