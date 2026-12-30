@@ -56,6 +56,12 @@ export async function rewriteEntryForJd(params: JdEntryRewriteInput): Promise<st
 ${JSON.stringify(params.bullets)}`,
     temperature: 0.5,
     model: REWRITE_MODEL(),
+    // Rewriting is creative writing, not deliberation: thinking adds minutes of
+    // latency (and ignores temperature) for no visible quality gain. Opt back in
+    // with DEEPSEEK_JD_REWRITE_THINKING=low|high|max.
+    ...(process.env.DEEPSEEK_JD_REWRITE_THINKING
+      ? { reasoningEffort: process.env.DEEPSEEK_JD_REWRITE_THINKING as "low" | "high" | "max" }
+      : { thinking: "disabled" as const }),
     errors: { timeout: "改写超时", connection: "无法连接 DeepSeek 服务", empty: "未返回改写结果", invalidJson: "改写结果不是合法 JSON" },
   });
   const bullets = Array.isArray(raw.bullets) ? raw.bullets.map((line) => typeof line === "string" ? line.trim() : "") : [];
@@ -79,6 +85,12 @@ export async function rewriteSummaryForJd(params: JdSummaryRewriteInput): Promis
 ${params.current}${params.evidence ? `\n\n可参考的经历事实（仅可选用，不得编造其余信息）：\n${params.evidence.slice(0, 1200)}` : ""}`,
     temperature: 0.5,
     model: REWRITE_MODEL(),
+    // Rewriting is creative writing, not deliberation: thinking adds minutes of
+    // latency (and ignores temperature) for no visible quality gain. Opt back in
+    // with DEEPSEEK_JD_REWRITE_THINKING=low|high|max.
+    ...(process.env.DEEPSEEK_JD_REWRITE_THINKING
+      ? { reasoningEffort: process.env.DEEPSEEK_JD_REWRITE_THINKING as "low" | "high" | "max" }
+      : { thinking: "disabled" as const }),
     errors: { timeout: "改写超时", connection: "无法连接 DeepSeek 服务", empty: "未返回改写结果", invalidJson: "改写结果不是合法 JSON" },
   });
   const text = typeof raw.text === "string" ? raw.text.trim() : "";

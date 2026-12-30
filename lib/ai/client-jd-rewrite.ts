@@ -4,7 +4,11 @@
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
   });
-  const data = (await response.json()) as { bullets?: string[]; text?: string; error?: string };
-  if (!response.ok) throw new Error(data.error ?? "改写失败");
+  // Platform-level failures (function timeout, edge errors) return HTML/text,
+  // not JSON — surface a readable error instead of a raw parse exception.
+  const body = await response.text();
+  let data: { bullets?: string[]; text?: string; error?: string } = {};
+  try { data = JSON.parse(body) as typeof data; } catch { /* fall through */ }
+  if (!response.ok) throw new Error(data.error ?? "定制服务暂时不可用，请稍后重试");
   return data;
 }

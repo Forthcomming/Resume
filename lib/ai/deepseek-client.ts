@@ -21,6 +21,11 @@ export interface DeepseekJsonRequestOptions {
   temperature?: number;
   timeoutMs?: number;
   model?: string;
+  /** DeepSeek V4 thinking control: "disabled" turns the chain-of-thought off
+   *  (fast, temperature-effective); otherwise thinking stays on at the given
+   *  effort. Omitting both keeps the API default (enabled, high). */
+  thinking?: "disabled";
+  reasoningEffort?: "low" | "high" | "max";
   errors: DeepseekJsonErrors;
 }
 
@@ -52,6 +57,8 @@ export async function requestDeepseekJson<T>({
   temperature = 0.2,
   timeoutMs = 60_000,
   model: modelOverride,
+  thinking,
+  reasoningEffort,
   errors,
 }: DeepseekJsonRequestOptions): Promise<T> {
   const apiKey = resolveDeepseekApiKey();
@@ -76,6 +83,11 @@ export async function requestDeepseekJson<T>({
         ],
         temperature,
         response_format: { type: "json_object" },
+        ...(thinking === "disabled"
+          ? { thinking: { type: "disabled" } }
+          : reasoningEffort
+            ? { reasoning_effort: reasoningEffort }
+            : {}),
       }),
       signal: controller.signal,
     });

@@ -17,7 +17,10 @@ export async function requestJdAdaptationPlan(params: {
     },
     body: JSON.stringify(params),
   });
-  const data = (await response.json()) as JdAdaptationPlan & { error?: string };
+  const body = await response.text();
+  let data: JdAdaptationPlan & { error?: string } = {} as JdAdaptationPlan & { error?: string };
+  try { data = JSON.parse(body) as typeof data; } catch { /* platform error pages are not JSON */ }
+  if (!body) throw new Error("岗位适配服务暂时不可用，请稍后重试");
   if (!response.ok) {
     throw new Error(data.error ?? "岗位适配失败");
   }

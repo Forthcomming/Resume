@@ -155,6 +155,10 @@ export async function generateJdAdaptationPlan(params: { title: string; content:
     userPrompt: `公司：${params.companyName.trim() || "未填写"}\n岗位：${params.jobTitle.trim()}\n\nJD：\n${params.jobDescription.trim().slice(0, 12000)}\n\n简历素材：\n${JSON.stringify(compactStore(params.versionStore))}`,
     temperature: 0.2,
     model: process.env.DEEPSEEK_JD_MODEL || "deepseek-v4-pro",
+    // Thinking is the default on V4 but costs minutes of latency; low effort keeps
+    // some deliberation for the decision pass while staying inside function timeouts.
+    reasoningEffort: (process.env.DEEPSEEK_JD_PLAN_EFFORT as "low" | "high" | "max" | undefined) || "low",
+    timeoutMs: 55_000,
     errors: { timeout: "岗位分析超时，请稍后重试", connection: "无法连接 DeepSeek 服务", empty: "DeepSeek 未返回有效方案", invalidJson: "岗位适配结果不是合法 JSON" },
   });
   return sanitizeJdAdaptationPlan(raw, params);
